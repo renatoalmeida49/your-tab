@@ -89,6 +89,21 @@ Left a good job in the city
       { type: "tab", content: "G|-5-|\nD|-7-|" },
     ]);
   });
+
+  it("travessão no lugar do hífen continua sendo tab", () => {
+    const song = parsePaste(
+      "G|-----------|\nD|-----------|\nA|-----------|\nD|-0-3—5/6–3-|"
+    );
+
+    expect(song.tuning).toEqual(["G", "D", "A", "D"]);
+    expect(song.parts).toEqual([
+      {
+        type: "tab",
+        content:
+          "G|-----------|\nD|-----------|\nA|-----------|\nD|-0-3-5/6-3-|",
+      },
+    ]);
+  });
 });
 
 describe("isChordLine", () => {

@@ -262,6 +262,51 @@ test.describe("arquivo de músicas no acervo", () => {
     );
   });
 
+  test("selecionar: exclui as marcadas, também das playlists", async ({
+    page,
+    api,
+  }) => {
+    const first = api.addCipher(SONG);
+    const second = api.addCipher(OTHER);
+    const third = api.addCipher({ ...SONG, title: "Terceira" });
+    api.addPlaylist("Show", [first.id, second.id, third.id]);
+    await openLibrary(page);
+
+    const deleteSelected = page.locator(".library__delete-selected");
+
+    await page.locator(".library__select").click();
+    await expect(deleteSelected).toBeDisabled();
+
+    await page.locator(".library__check").nth(0).check();
+    await page.locator(".library__check").nth(1).check();
+    await expect(deleteSelected).toHaveText("Excluir (2)");
+
+    // CANCELAR A PERGUNTA NÃO EXCLUI NEM SAI DA SELEÇÃO
+    await deleteSelected.click();
+    await expect(page.locator(".confirm__message")).toContainText(
+      "Excluir 2 cifras do acervo?"
+    );
+    await answerConfirm(page, false);
+    await expect(page.locator(".library__cipher")).toHaveCount(3);
+    await expect(deleteSelected).toHaveText("Excluir (2)");
+
+    await deleteSelected.click();
+    await answerConfirm(page, true);
+
+    await expect(page.locator(".toast")).toContainText("Cifras excluídas: 2");
+    await expect(page.locator(".library__cipher")).toHaveCount(1);
+    await expect(page.locator(".library__cipher strong")).toHaveText(
+      SONG.title
+    );
+    // EXCLUIU: SAI DA SELEÇÃO
+    await expect(page.locator(".library__check")).toHaveCount(0);
+    expect(api.ciphers.map((cipher) => cipher.id)).toEqual([first.id]);
+    expect(api.playlists[0].cipherIds).toEqual([first.id]);
+
+    await page.locator(".library__tab-playlists").click();
+    await expect(page.locator(".library__song")).toHaveCount(1);
+  });
+
   test("cancelar a seleção desmarca tudo", async ({ page, api }) => {
     api.addCipher(SONG);
     await openLibrary(page);

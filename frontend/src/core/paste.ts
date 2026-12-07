@@ -24,8 +24,12 @@ const TAB_BODY = /^[-\d|hpbrsxtv~/\\^().*=<>\s]*$/;
 // BLOCO MENOR QUE ISSO NÃO É TAB ("E|" SOZINHO PODE SER TEXTO)
 const MIN_STRINGS = 2;
 
+// TRAVESSÕES E OUTROS TRAÇOS UNICODE (‐ ‑ ‒ – — ― −). O CORRETOR DE TEXTO
+// TROCA "-" POR "—" NO MEIO DA TAB; CADA UM OCUPA O LUGAR DE UM HÍFEN
+const DASHES = /[\u2010-\u2015\u2212]/g;
+
 function tabLine(line: string): { label: string; body: string } | null {
-  const match = line.match(TAB_LINE);
+  const match = line.replace(DASHES, "-").match(TAB_LINE);
 
   if (!match || !TAB_BODY.test(match[2]) || !match[2].includes("-")) {
     return null;

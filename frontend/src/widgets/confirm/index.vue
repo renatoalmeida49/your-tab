@@ -8,7 +8,11 @@
           {{ $t("components.confirm.title") }}
         </AlertDialogTitle>
         <AlertDialogDescription class="confirm__message">
-          {{ $t(request.message) }}
+          {{
+            request.count == null
+              ? $t(request.message)
+              : $t(request.message, request.count)
+          }}
         </AlertDialogDescription>
 
         <div class="confirm__actions">

@@ -269,14 +269,66 @@ export const useLibraryStore = defineStore("library", {
         return reportApiError(error);
       }
 
-      // A API JÁ TIROU A CIFRA DAS PLAYLISTS; AQUI SÓ ESPELHA
-      this.ciphers = this.ciphers.filter((cipher) => cipher.id != id);
+      this.forget([id]);
+    },
+
+    // VÁRIAS DE UMA VEZ (MODO SELEÇÃO). UMA PERGUNTA SÓ. SE A API FALHAR EM
+    // ALGUMA, AS QUE JÁ SAÍRAM FICAM DE FORA. true SE EXCLUIU TODAS
+    async removeMany(ids: string[]): Promise<boolean> {
+      if (this.transferring || !ids.length) return false;
+
+      const confirmed = await useConfirmStore().ask({
+        message: "components.library.deleteManyConfirm",
+        confirmLabel: "components.library.deleteConfirmAction",
+        count: ids.length,
+        danger: true,
+      });
+
+      if (!confirmed) return false;
+
+      this.transferring = true;
+
+      const removed: string[] = [];
+
+      try {
+        for (const id of ids) {
+          await api.deleteCipher(id).catch((error) => {
+            // JÁ EXCLUÍDA EM OUTRO LUGAR: O RESULTADO É O MESMO
+            if (!(error instanceof ApiError && error.status == 404)) {
+              throw error;
+            }
+          });
+          removed.push(id);
+        }
+
+        useUiStore().showFlash("components.library.deletedMany", false, {
+          n: removed.length,
+        });
+
+        return true;
+      } catch (error) {
+        reportApiError(error);
+
+        return false;
+      } finally {
+        this.forget(removed);
+        this.transferring = false;
+      }
+    },
+
+    // A API JÁ TIROU AS CIFRAS DAS PLAYLISTS; AQUI SÓ ESPELHA
+    forget(ids: string[]) {
+      if (!ids.length) return;
+
+      this.ciphers = this.ciphers.filter((cipher) => !ids.includes(cipher.id));
       for (const playlist of this.playlists) {
-        playlist.cipherIds = playlist.cipherIds.filter((item) => item != id);
+        playlist.cipherIds = playlist.cipherIds.filter(
+          (item) => !ids.includes(item)
+        );
       }
 
       // O EDITOR FICA COM A MÚSICA, AGORA COMO NOVA
-      if (id == this.cipherId) this.unlink();
+      if (this.cipherId && ids.includes(this.cipherId)) this.unlink();
     },
 
     // NOVA ORDEM DO ACERVO NA HORA (O ARRASTO NÃO PULA DE VOLTA ENQUANTO A
