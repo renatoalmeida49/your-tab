@@ -6,6 +6,8 @@ export interface ConfirmRequest {
   confirmLabel: string;
   // PADRÃO: "Cancelar"
   cancelLabel?: string;
+  // QUANTIDADE PARA A MENSAGEM NO PLURAL ("{n} cifras")
+  count?: number;
   danger?: boolean;
 }
 

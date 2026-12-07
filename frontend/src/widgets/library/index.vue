@@ -44,7 +44,7 @@
               />
             </label>
 
-            <!-- MODO SELEÇÃO: MARCA AS CIFRAS E EXPORTA SÓ ELAS -->
+            <!-- MODO SELEÇÃO: MARCA AS CIFRAS E EXPORTA OU EXCLUI SÓ ELAS -->
             <template v-if="selecting">
               <label class="library__select-all">
                 <input
@@ -66,6 +66,21 @@
                 <Download :size="16" />
                 {{
                   $t("components.songFile.exportSelected", {
+                    n: selectedIds.length,
+                  })
+                }}
+              </TheButton>
+              <TheButton
+                size="sm"
+                variant="danger"
+                class="library__delete-selected"
+                :disabled="!selectedIds.length || transferring"
+                :title="$t('components.library.deleteSelectedHint')"
+                @click="deleteSelected"
+              >
+                <Trash2 :size="16" />
+                {{
+                  $t("components.library.deleteSelected", {
                     n: selectedIds.length,
                   })
                 }}
@@ -591,6 +606,7 @@ export default defineComponent({
       "fetchAll",
       "open",
       "remove",
+      "removeMany",
       "createPlaylist",
       "updatePlaylist",
       "addToPlaylist",
@@ -634,6 +650,12 @@ export default defineComponent({
     // BAIXOU: SAI DO MODO SELEÇÃO. FALHOU: CONTINUA, PARA TENTAR DE NOVO
     async exportSelected() {
       if (await this.exportCiphers(this.selectedIds)) this.stopSelecting();
+    },
+
+    // EXCLUIU TODAS: SAI DO MODO SELEÇÃO. CANCELOU OU FALHOU: CONTINUA (AS
+    // QUE JÁ SAÍRAM SOMEM DA LISTA E DEIXAM DE CONTAR)
+    async deleteSelected() {
+      if (await this.removeMany(this.selectedIds)) this.stopSelecting();
     },
 
     cipherById(id: string): CipherSummary | undefined {

@@ -137,6 +137,11 @@ export const locale: MessageSchema = {
       deleteConfirm:
         "Delete this song from your library? It will also leave your playlists.",
       deleteConfirmAction: "Delete",
+      deleteManyConfirm:
+        "Delete this song from your library? It will also leave your playlists. | Delete {n} songs from your library? They will also leave your playlists.",
+      deleteSelected: "Delete ({n})",
+      deleteSelectedHint: "Deletes the selected songs from your library",
+      deletedMany: "Songs deleted: {n}",
       deletePlaylistConfirm:
         "Delete this playlist? The songs stay in your library.",
       newPlaylist: "New playlist name",
@@ -147,7 +152,7 @@ export const locale: MessageSchema = {
       rename: "Rename",
       deletePlaylist: "Delete playlist",
       select: "Select",
-      selectHint: "Choose songs to export",
+      selectHint: "Choose songs to export or delete",
       selectAll: "All",
       cancelSelect: "Cancel",
       dragToReorder: "Drag to reorder (or use ↑/↓)",

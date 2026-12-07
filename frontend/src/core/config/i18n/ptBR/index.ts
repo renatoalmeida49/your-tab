@@ -137,6 +137,11 @@ export const locale = {
       deleteConfirm:
         "Excluir esta cifra do acervo? Ela também sai das playlists.",
       deleteConfirmAction: "Excluir",
+      deleteManyConfirm:
+        "Excluir esta cifra do acervo? Ela também sai das playlists. | Excluir {n} cifras do acervo? Elas também saem das playlists.",
+      deleteSelected: "Excluir ({n})",
+      deleteSelectedHint: "Exclui do acervo as cifras selecionadas",
+      deletedMany: "Cifras excluídas: {n}",
       deletePlaylistConfirm:
         "Excluir esta playlist? As cifras continuam no acervo.",
       newPlaylist: "Nome da nova playlist",
@@ -147,7 +152,7 @@ export const locale = {
       rename: "Renomear",
       deletePlaylist: "Excluir playlist",
       select: "Selecionar",
-      selectHint: "Escolher as cifras para exportar",
+      selectHint: "Escolher as cifras para exportar ou excluir",
       selectAll: "Todas",
       cancelSelect: "Cancelar",
       dragToReorder: "Arraste para reordenar (ou use ↑/↓)",
