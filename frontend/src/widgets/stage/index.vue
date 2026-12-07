@@ -32,6 +32,12 @@
       </span>
     </div>
 
+    <!-- MEDE A LARGURA DE UM CARACTERE DA LETRA ATUAL, PARA SABER QUANTAS
+         COLUNAS DE TAB CABEM NA TELA -->
+    <span ref="measure" class="stage__measure" aria-hidden="true">{{
+      "0".repeat(MEASURE_CHARS)
+    }}</span>
+
     <p v-if="loading" class="stage__status">
       {{ $t("components.stage.loading") }}
     </p>
@@ -50,14 +56,19 @@
         </p>
       </header>
 
-      <article class="stage__song">
+      <article ref="song" class="stage__song">
         <template v-for="part in view.parts" :key="part.id">
           <pre v-if="part.type == 'verse'" class="stage__chords">{{
             part.info.chords
           }}</pre>
-          <pre v-else-if="part.type == 'tab'" class="stage__tab">{{
-            cleanTab(part.info.text)
-          }}</pre>
+          <!-- TAB LARGA DEMAIS PARA A TELA: EM BLOCOS, UM ABAIXO DO OUTRO -->
+          <div v-else-if="part.type == 'tab'" class="stage__tab-group">
+            <pre
+              v-for="(block, n) in wrapTab(cleanTab(part.info.text), columns)"
+              :key="n"
+              class="stage__tab"
+              >{{ block }}</pre>
+          </div>
           <pre v-else class="stage__text">{{ part.info.text || " " }}</pre>
         </template>
 
@@ -318,7 +329,7 @@ import {
   X,
 } from "lucide-vue-next";
 import { transposeChord, transposeText } from "@/core/chords";
-import { transposeTab } from "@/core/tab";
+import { transposeTab, wrapTab } from "@/core/tab";
 import { useAuthStore } from "@/stores/auth";
 import { useInstrumentStore } from "@/stores/instrument";
 import { useLibraryStore } from "@/stores/library";
@@ -339,6 +350,10 @@ const RESUME_DELAY = 300;
 // TELA SEMPRE ACESA ENQUANTO O PALCO ESTÁ ABERTO. FORA DO ESTADO REATIVO: O
 // PROXY DO VUE QUEBRARIA O release() DO OBJETO NATIVO
 let wakeLock: WakeLockSentinel | null = null;
+// REMEDE AS COLUNAS QUANDO A TELA GIRA OU A LETRA MUDA DE TAMANHO
+let resizer: ResizeObserver | null = null;
+// QUANTOS CARACTERES O MEDIDOR TEM (MAIS DE UM: MENOS ERRO DE ARREDONDAMENTO)
+const MEASURE_CHARS = 20;
 
 interface SongView {
   title: string;
@@ -388,6 +403,9 @@ export default defineComponent({
   data() {
     return {
       fontSize: window.innerWidth < 600 ? 15 : 20,
+      MEASURE_CHARS,
+      // QUANTAS COLUNAS DE TAB CABEM NA LARGURA DA MÚSICA (ATÉ MEDIR: TODAS)
+      columns: Infinity,
       speed: 3,
       scrolling: false,
       frame: 0,
@@ -473,16 +491,25 @@ export default defineComponent({
         window.addEventListener("keydown", this.handleKeys);
         document.addEventListener("visibilitychange", this.relockScreen);
         this.lockScreen();
-        this.$nextTick(() => (this.$refs.stage as HTMLElement)?.focus());
+        this.$nextTick(() => {
+          (this.$refs.stage as HTMLElement)?.focus();
+          this.watchSize();
+        });
       } else {
         window.removeEventListener("keydown", this.handleKeys);
         document.removeEventListener("visibilitychange", this.relockScreen);
         this.releaseScreen();
+        this.unwatchSize();
         this.pause();
         this.setlistOpen = false;
         this.settingsOpen = false;
         useStageStore().reset();
       }
+    },
+
+    // A MÚSICA SÓ APARECE DEPOIS DE CARREGAR: MEDE DE NOVO
+    loading(loading: boolean) {
+      if (!loading) this.$nextTick(this.measure);
     },
 
     // OUTRA MÚSICA: COMEÇA DO TOPO, COM A ROLAGEM PARADA
@@ -503,6 +530,7 @@ export default defineComponent({
     window.removeEventListener("keydown", this.handleKeys);
     document.removeEventListener("visibilitychange", this.relockScreen);
     this.releaseScreen();
+    this.unwatchSize();
     this.pause();
   },
 
@@ -515,6 +543,37 @@ export default defineComponent({
       "go",
       "playPlaylist",
     ]),
+
+    wrapTab,
+
+    // O PALCO MUDA DE LARGURA (TELA GIRADA) OU O MEDIDOR (LETRA MAIOR OU
+    // MENOR, FONTE TERMINOU DE CARREGAR): MEDE DE NOVO
+    watchSize() {
+      this.unwatchSize();
+      this.measure();
+
+      if (typeof ResizeObserver == "undefined") return;
+
+      resizer = new ResizeObserver(() => this.measure());
+      for (const ref of ["stage", "measure"]) {
+        const element = this.$refs[ref] as HTMLElement | undefined;
+
+        if (element) resizer.observe(element);
+      }
+    },
+
+    unwatchSize() {
+      resizer?.disconnect();
+      resizer = null;
+    },
+
+    measure() {
+      const song = this.$refs.song as HTMLElement | undefined;
+      const probe = this.$refs.measure as HTMLElement | undefined;
+      const char = (probe?.getBoundingClientRect().width ?? 0) / MEASURE_CHARS;
+
+      if (song && char) this.columns = Math.floor(song.clientWidth / char);
+    },
 
     cleanTab(text: string) {
       return text.replace(/^\n+|\n+$/g, "");
@@ -778,10 +837,31 @@ export default defineComponent({
     font-weight: 700;
   }
 
-  &__tab {
+  &__tab-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
     margin: var(--space-3) 0;
+  }
+
+  // MAIS ESPECÍFICO QUE O "pre" ACIMA: QUEBRANDO A LINHA, CADA CORDA QUEBRARIA
+  // NUM PONTO E A TAB VIRARIA UMA SOPA. QUEM CORTA NA LARGURA É O wrapTab; A
+  // BARRA DE ROLAGEM SÓ SOBRA SE NEM O MENOR BLOCO COUBER
+  & &__tab {
     white-space: pre;
     overflow-x: auto;
+  }
+
+  &__measure {
+    position: absolute;
+    top: 0;
+    left: 0;
+    font-family: var(--font-mono);
+    font-size: var(--stage-size);
+    font-variant-ligatures: none;
+    white-space: pre;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   &__empty,
