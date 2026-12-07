@@ -3,6 +3,7 @@ import {
   expect,
   addFromMenu,
   answerConfirm,
+  paste,
   placeCaret,
   songParts,
   tabLines,
@@ -243,5 +244,56 @@ test.describe("paleta de comandos", () => {
 
     expect(await songParts(page)).toEqual(["tab"]);
     await expect(textFields(page)).toHaveCount(0);
+  });
+});
+
+test.describe("palco no celular", () => {
+  test.use({ viewport: { width: 375, height: 740 } });
+
+  test("tab larga demais vira blocos que cabem na tela", async ({ page }) => {
+    const riff = "-0-0-0-3-3-5/6-5-3-0-0-0-3/6-6-6-6-6--------|";
+    const empty = "-".repeat(riff.length - 1) + "|";
+    await paste(
+      page.locator("body"),
+      ["G", "D", "A"].map((tune) => `${tune}|${empty}`).join("\n") +
+        `\nD|${riff}`
+    );
+
+    await page.locator(".app-bar__stage").click();
+
+    const blocks = page.locator(".stage__tab");
+    await expect(blocks).not.toHaveCount(1);
+
+    for (const block of await blocks.all()) {
+      const lines = (await block.innerText()).split("\n");
+
+      // AS 4 CORDAS EM CADA BLOCO, SEM ROLAGEM PARA O LADO
+      expect(lines.map((line) => line.slice(0, 2))).toEqual([
+        "G|",
+        "D|",
+        "A|",
+        "D|",
+      ]);
+      expect(
+        await block.evaluate((pre) => pre.scrollWidth <= pre.clientWidth)
+      ).toBe(true);
+    }
+
+    // JUNTANDO OS BLOCOS, A CORDA GRAVE É O RIFF INTEIRO
+    const bass = await blocks.evaluateAll((pres) =>
+      pres
+        .map((pre) => (pre as HTMLElement).innerText.split("\n")[3].slice(2))
+        .join("")
+    );
+    expect(riff.startsWith(bass.replace(/-+$/, ""))).toBe(true);
+    expect(bass).toContain("3/6-6-6-6-6");
+
+    // LETRA MENOR: CABE MAIS, MENOS BLOCOS
+    const before = await blocks.count();
+    await page.locator(".stage__more").click();
+    for (let step = 0; step < 6; step++) {
+      await page.locator(".stage__smaller").click();
+    }
+    await expect.poll(() => blocks.count()).toBeLessThan(before);
   });
 });

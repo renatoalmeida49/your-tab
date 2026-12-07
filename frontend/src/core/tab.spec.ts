@@ -13,6 +13,7 @@ import {
   removeColumn,
   retune,
   transposeTab,
+  wrapTab,
 } from "./tab";
 
 // TAB CURTA PARA OS TESTES FICAREM LEGÍVEIS
@@ -345,5 +346,54 @@ describe("transposeTab", () => {
 
     expect(transposeTab(transposeTab(text, 3), -3)).toBe(text);
     expect(transposeTab(transposeTab(text, 2), -2)).toBe(text);
+  });
+});
+
+describe("wrapTab", () => {
+  it("tab que cabe fica como está", () => {
+    const text = "G|--3--|\nD|-----|";
+
+    expect(wrapTab(text, 20)).toEqual([text]);
+  });
+
+  it("corta logo depois da barra de compasso e repete os rótulos", () => {
+    const text = "G|--3--|--5--|\nD|-----|-----|";
+
+    expect(wrapTab(text, 10)).toEqual([
+      "G|--3--|\nD|-----|",
+      "G|--5--|\nD|-----|",
+    ]);
+  });
+
+  it("não separa uma nota de dois dígitos", () => {
+    const text = "G|---12---12---\nD|-------------";
+
+    expect(wrapTab(text, 11)).toEqual([
+      "G|---12---\nD|--------",
+      "G|12---\nD|-----",
+    ]);
+  });
+
+  it("procura o corte olhando todas as cordas", () => {
+    // A COLUNA 9 SEPARARIA O "5/7" DA CORDA D
+    const text = "G|--------1--\nD|-------5/7-";
+
+    expect(wrapTab(text, 11)).toEqual([
+      "G|-------\nD|-------",
+      "G|-1--\nD|5/7-",
+    ]);
+  });
+
+  it("o que sobra só com traços não vira bloco", () => {
+    expect(
+      wrapTab("G|-1----------------|\nD|-------------------|", 10)
+    ).toEqual(["G|-1------\nD|--------"]);
+  });
+
+  it("rótulos de tamanhos diferentes ficam alinhados", () => {
+    expect(wrapTab("Eb|--1--|--2--|\nD|-----|-----|", 10)).toEqual([
+      "Eb|--1--|\nD |-----|",
+      "Eb|--2--|\nD |-----|",
+    ]);
   });
 });

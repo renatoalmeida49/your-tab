@@ -384,3 +384,74 @@ export function transposeTab(text: string, semitones: number): string {
 
   return result.map((row, index) => labels[index] + row).join("\n");
 }
+
+// O QUE NÃO É PARTE DE UMA NOTA: TRAÇO, BARRA DE COMPASSO, ESPAÇO
+function isNoteChar(char: string | undefined): boolean {
+  return !!char && !/[-|\s]/.test(char);
+}
+
+// MENOS COLUNAS QUE ISSO POR BLOCO NÃO VALE A PENA: O TRECHO FICARIA PICADO
+const MIN_WRAP = 8;
+
+// TAB MAIS LARGA QUE `columns` (CONTANDO O RÓTULO) VIRA VÁRIOS BLOCOS, UM
+// ABAIXO DO OUTRO, COMO NUMA PARTITURA; CADA UM REPETE OS RÓTULOS. O CORTE
+// NÃO SEPARA UMA NOTA ("12", "5/7", "7h9"): CAI ONDE NENHUMA CORDA TEM NOTA
+// DOS DOIS LADOS, DE PREFERÊNCIA LOGO DEPOIS DE UMA BARRA DE COMPASSO. SEM
+// LUGAR ASSIM, CORTA NO LIMITE. O QUE SOBRA SÓ COM TRAÇOS NÃO VIRA BLOCO
+export function wrapTab(text: string, columns: number): string[] {
+  const rows = lines(text);
+
+  if (Math.max(...rows.map((row) => row.length)) <= columns) return [text];
+
+  const labels = rows.map((row) => row.slice(0, firstColumn(row)));
+  const size = Math.max(...labels.map((item) => item.length));
+  const prefixes = labels.map((item) =>
+    item ? `${item.slice(0, -1).padEnd(size - 1)}|` : "".padEnd(size)
+  );
+  const bodies = rows.map(body);
+  const length = Math.max(...bodies.map((item) => item.length));
+  const room = Math.max(MIN_WRAP, columns - size);
+
+  // CORTAR ANTES DA COLUNA `cut` NÃO SEPARA NOTA EM NENHUMA CORDA
+  const safe = (cut: number) =>
+    bodies.every(
+      (item) => !isNoteChar(item[cut - 1]) || !isNoteChar(item[cut])
+    );
+  const afterBar = (cut: number) =>
+    bodies.every((item) => item[cut - 1] == "|");
+  const notesFrom = (column: number) =>
+    bodies.some((item) => [...item.slice(column)].some(isNoteChar));
+
+  const blocks: string[] = [];
+  let start = 0;
+
+  while (start < length) {
+    let end = Math.min(length, start + room);
+
+    if (end < length) {
+      const limit = end;
+      const half = start + Math.ceil(room / 2);
+      let cut = 0;
+
+      for (let column = limit; column >= half && !cut; column--) {
+        if (afterBar(column)) cut = column;
+      }
+      for (let column = limit; column > start && !cut; column--) {
+        if (safe(column)) cut = column;
+      }
+
+      end = cut || limit;
+    }
+
+    blocks.push(
+      bodies
+        .map((item, index) => prefixes[index] + item.slice(start, end))
+        .join("\n")
+    );
+
+    if (!notesFrom(end)) break;
+    start = end;
+  }
+
+  return blocks;
+}
