@@ -44,6 +44,24 @@ Left a good job in the city
     expect(song.tuning).toEqual(["G", "D", "A", "E"]);
   });
 
+  it("tabs coladas sem linha entre elas viram tabs separadas", () => {
+    const song = parsePaste(`Refrão\n${BASS_TAB}\n${BASS_TAB}\n2ª parte`);
+
+    expect(song.parts).toEqual([
+      { type: "textField", content: "Refrão" },
+      { type: "tab", content: BASS_TAB },
+      { type: "tab", content: BASS_TAB },
+      { type: "textField", content: "2ª parte" },
+    ]);
+    expect(song.tuning).toEqual(["G", "D", "A", "E"]);
+  });
+
+  it("corda repetida na afinação não divide a tab", () => {
+    const tab = "E|-0-\nB|-1-\nG|-0-\nD|-2-\nA|-3-\nE|---";
+
+    expect(parsePaste(tab).parts).toEqual([{ type: "tab", content: tab }]);
+  });
+
   it("linha só de acordes vira verso, acima da letra", () => {
     const song = parsePaste("Am       G      C/E\nRolling on the river");
 
