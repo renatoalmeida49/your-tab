@@ -55,6 +55,29 @@ function tabContent(rows: { label: string; body: string }[]): string {
     .join("\n");
 }
 
+// TABS COLADAS UMA LOGO ABAIXO DA OUTRA, SEM LINHA ENTRE ELAS (COMO SAEM AO
+// COPIAR BLOCOS DO EDITOR), CHEGAM COMO UMA SEQUÊNCIA SÓ DE CORDAS. QUANDO OS
+// RÓTULOS SE REPETEM ("G D A E G D A E"), CADA REPETIÇÃO É UMA TAB. O MENOR
+// PERÍODO QUE DIVIDE A SEQUÊNCIA GANHA: "E B G D A E" (MI GRAVE REPETIDO)
+// CONTINUA SENDO UMA TAB SÓ
+function splitTabRows<T extends { label: string }>(rows: T[]): T[][] {
+  for (let size = MIN_STRINGS; size < rows.length; size++) {
+    if (rows.length % size) continue;
+
+    const repeats = rows.every(
+      (row, index) => index < size || row.label == rows[index - size].label
+    );
+
+    if (repeats) {
+      return Array.from({ length: rows.length / size }, (_, block) =>
+        rows.slice(block * size, (block + 1) * size)
+      );
+    }
+  }
+
+  return [rows];
+}
+
 // CARACTERES INVISÍVEIS (ZERO-WIDTH SPACE, BOM...). O CIFRA CLUB PÕE UM NO
 // COMEÇO DE CADA LINHA: "\u200BG|---" NÃO PARECERIA TAB
 const INVISIBLE = /[\u200B-\u200D\u2060\uFEFF]/g;
@@ -76,8 +99,13 @@ export function parsePaste(text: string): PastedSong {
     }
 
     if (rows.length >= MIN_STRINGS) {
-      parts.push({ type: "tab", content: tabContent(rows) });
-      tuning ??= rows.map((row) => row.label);
+      const blocks = splitTabRows(rows);
+
+      for (const block of blocks) {
+        parts.push({ type: "tab", content: tabContent(block) });
+      }
+
+      tuning ??= blocks[0].map((row) => row.label);
       index += rows.length;
       continue;
     }
