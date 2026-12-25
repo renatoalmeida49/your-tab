@@ -93,6 +93,7 @@ export const locale = {
       account: "Sua conta",
       library: "Meu acervo",
       logout: "Sair",
+      logoutConfirm: "Sair da sua conta? A música atual continua no editor.",
     },
     login: {
       title: "Entrar",

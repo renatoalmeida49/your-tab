@@ -8,6 +8,7 @@ import {
   type SongFileContent,
 } from "@/core/song-file";
 import { hasNotes, retune } from "@/core/tab";
+import { useAuthStore } from "./auth";
 import { useConfirmStore } from "./confirm";
 import { useHistoryStore } from "./history";
 import { useInstrumentStore } from "./instrument";
@@ -42,6 +43,15 @@ export async function startNewSong(): Promise<void> {
   // O DESFAZER TRARIA DE VOLTA A CIFRA JÁ DESLIGADA DO ACERVO (E O "SALVAR"
   // CRIARIA UMA CÓPIA). ELA CONTINUA NO ACERVO: É SÓ ABRIR DE NOVO
   if (linked) useHistoryStore().reset();
+}
+
+export async function confirmLogout(): Promise<void> {
+  const confirmed = await useConfirmStore().ask({
+    message: "components.menu.logoutConfirm",
+    confirmLabel: "components.menu.logout",
+  });
+
+  if (confirmed) await useAuthStore().logout();
 }
 
 // TAB COLADA COM OUTRA AFINAÇÃO: MÚSICA SEM NOTAS EM TAB ADOTA A AFINAÇÃO

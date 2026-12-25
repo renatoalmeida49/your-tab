@@ -85,6 +85,7 @@ import { partOptions } from "@/core/config/parts";
 import { setLanguage } from "@/core/plugins/i18n";
 import { useAuthStore } from "@/stores/auth";
 import {
+  confirmLogout,
   downloadSongFile,
   openSongFile,
   startNewSong,
@@ -167,7 +168,7 @@ export default defineComponent({
               id: "logout",
               label: t("components.palette.logout"),
               icon: markRaw(LogOut),
-              run: () => auth.logout(),
+              run: confirmLogout,
             },
           ]
         : [
