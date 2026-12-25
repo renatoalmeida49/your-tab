@@ -94,6 +94,8 @@ export const locale: MessageSchema = {
       account: "Your account",
       library: "My library",
       logout: "Sign out",
+      logoutConfirm:
+        "Sign out of your account? The current song stays in the editor.",
     },
     login: {
       title: "Sign in",

@@ -343,11 +343,33 @@ test.describe("logado", () => {
     await expect(titles).toHaveText(["Segunda", "Primeira"]);
   });
 
+  test("sair pede confirmação; cancelar mantém a sessão", async ({
+    page,
+    api,
+  }) => {
+    await page.locator(".account-menu__trigger").click();
+    await page.locator(".account-menu__logout").click();
+    await answerConfirm(page, false);
+
+    await expect(page.locator(".account-menu__trigger")).toBeVisible();
+    expect(api.user).not.toBeNull();
+  });
+
+  test("sair pela paleta também pede confirmação", async ({ page }) => {
+    await page.keyboard.press("Control+k");
+    await page.locator(".palette__input").fill("Sair da conta");
+    await page.keyboard.press("Enter");
+    await answerConfirm(page, true);
+
+    await expect(page.locator(".account-menu__login")).toBeVisible();
+  });
+
   test("sair volta para visitante e mantém a música", async ({ page }) => {
     await typeTitle(page, "Fica");
 
     await page.locator(".account-menu__trigger").click();
     await page.locator(".account-menu__logout").click();
+    await answerConfirm(page, true);
 
     await expect(page.locator(".account-menu__login")).toBeVisible();
     await expect(page.locator(".tab-header__title")).toHaveText("Fica");

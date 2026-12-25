@@ -35,7 +35,7 @@
           </DropdownMenuItem>
           <DropdownMenuItem
             class="dropdown__item account-menu__logout"
-            @select="logout"
+            @select="confirmLogout"
           >
             <LogOut :size="16" />
             {{ $t("components.menu.logout") }}
@@ -70,6 +70,7 @@ import {
 } from "reka-ui";
 import { LibraryBig, LogIn, LogOut } from "lucide-vue-next";
 import { useAuthStore } from "@/stores/auth";
+import { confirmLogout } from "@/stores/commands";
 import { useUiStore } from "@/stores/ui";
 
 export default defineComponent({
@@ -97,7 +98,7 @@ export default defineComponent({
   },
 
   methods: {
-    ...mapActions(useAuthStore, ["logout"]),
+    confirmLogout,
     ...mapActions(useUiStore, ["setLoginOpen", "setLibraryOpen"]),
   },
 });
