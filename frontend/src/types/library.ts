@@ -31,6 +31,30 @@ export type CipherSummary = Pick<
   "id" | "title" | "artist" | "instrument" | "tone" | "updatedAt"
 >;
 
+export type ShareType = "playlist" | "cipher";
+
+// LINK PÚBLICO DE LEITURA
+export interface Share {
+  token: string;
+  type: ShareType;
+  targetId: string;
+}
+
+// O QUE SE QUER COMPARTILHAR
+export interface ShareTarget {
+  type: ShareType;
+  id: string;
+  name: string;
+}
+
+// O QUE O LINK MOSTRA. CIFRA AVULSA: UM ITEM SÓ, COM name = TÍTULO
+export interface SharedContent {
+  type: ShareType;
+  name: string;
+  cipherIds: string[];
+  ciphers: Cipher[];
+}
+
 export interface Playlist {
   id: string;
   name: string;

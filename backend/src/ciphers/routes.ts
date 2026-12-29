@@ -162,6 +162,7 @@ export const cipherRoutes: FastifyPluginAsync<Options> = async (
       { userId: request.userId, cipherIds: id },
       { $pull: { cipherIds: id }, $set: { updatedAt: new Date() } }
     );
+    await db.shares.deleteOne({ type: "cipher", targetId: id });
 
     return reply.code(204).send();
   });

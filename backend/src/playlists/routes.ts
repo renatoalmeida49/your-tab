@@ -113,6 +113,8 @@ export const playlistRoutes: FastifyPluginAsync<Options> = async (
       return reply.code(404).send({ error: "Playlist não encontrada" });
     }
 
+    await db.shares.deleteOne({ type: "playlist", targetId: id });
+
     return reply.code(204).send();
   });
 };

@@ -164,6 +164,31 @@ export const locale = {
         generic: "Algo deu errado. Tente novamente.",
       },
     },
+    share: {
+      title: {
+        playlist: "Compartilhar playlist",
+        cipher: "Compartilhar cifra",
+      },
+      hint: "Quem tiver o link pode ver e tocar, sem precisar de conta. O link mostra sempre a versão atual salva no acervo.",
+      creating: "Criando o link…",
+      link: "Link para compartilhar",
+      copy: "Copiar link",
+      copied: "Link copiado",
+      send: "Enviar",
+      disable: "Desativar link",
+      disableConfirm:
+        "Desativar o link? Quem já recebeu não vai mais conseguir abrir.",
+      disabled: "Link desativado",
+    },
+    shared: {
+      loading: "Carregando…",
+      missing:
+        "Este link não existe ou foi desativado. Peça um novo a quem compartilhou.",
+      failed: "Não foi possível carregar. Verifique sua conexão.",
+      copy: "Salvar no meu acervo",
+      copied: "Salvo no seu acervo",
+      editor: "Ir para o editor",
+    },
     songFile: {
       downloadFile: "Baixar arquivo da música (.json)",
       downloadHint:

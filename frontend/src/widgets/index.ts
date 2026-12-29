@@ -9,6 +9,7 @@ import TheHelp from "./help/index.vue";
 import TheLibrary from "./library/index.vue";
 import TheLogin from "./login/index.vue";
 import Modal from "./modal/index.vue";
+import TheShare from "./share/index.vue";
 import TheStage from "./stage/index.vue";
 import TheButton from "./the-button/index.vue";
 import TheToast from "./toast/index.vue";
@@ -24,6 +25,7 @@ export default {
     app.component("TheLibrary", TheLibrary);
     app.component("TheLogin", TheLogin);
     app.component("Modal", Modal);
+    app.component("TheShare", TheShare);
     app.component("TheStage", TheStage);
     app.component("TheButton", TheButton);
     app.component("TheToast", TheToast);

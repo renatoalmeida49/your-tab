@@ -9,6 +9,7 @@ import { authRoutes, SESSION_COOKIE } from "./auth/routes.js";
 import { cipherRoutes } from "./ciphers/routes.js";
 import { collections } from "./db.js";
 import { playlistRoutes } from "./playlists/routes.js";
+import { sharedRoutes, shareRoutes } from "./shares/routes.js";
 
 declare module "@fastify/jwt" {
   interface FastifyJWT {
@@ -71,6 +72,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     secureCookie: options.secureCookie,
   });
 
+  // PÚBLICA: É O LINK QUE A BANDA ABRE SEM CONTA
+  await app.register(sharedRoutes, { prefix: "/api/shared", db });
+
   // TUDO AQUI DENTRO EXIGE SESSÃO
   await app.register(async (protectedApp) => {
     protectedApp.decorateRequest("userId", null as unknown as ObjectId);
@@ -89,6 +93,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       prefix: "/api/playlists",
       db,
     });
+    await protectedApp.register(shareRoutes, { prefix: "/api/shares", db });
   });
 
   return app;

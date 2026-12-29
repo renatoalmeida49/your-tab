@@ -165,6 +165,28 @@ export const locale: MessageSchema = {
         generic: "Something went wrong. Please try again.",
       },
     },
+    share: {
+      title: { playlist: "Share playlist", cipher: "Share song" },
+      hint: "Anyone with the link can view and play, no account needed. The link always shows the current version saved in your library.",
+      creating: "Creating the link…",
+      link: "Link to share",
+      copy: "Copy link",
+      copied: "Link copied",
+      send: "Send",
+      disable: "Disable link",
+      disableConfirm:
+        "Disable the link? People who already have it will no longer be able to open it.",
+      disabled: "Link disabled",
+    },
+    shared: {
+      loading: "Loading…",
+      missing:
+        "This link does not exist or was disabled. Ask whoever shared it for a new one.",
+      failed: "Could not load. Check your connection.",
+      copy: "Save to my library",
+      copied: "Saved to your library",
+      editor: "Go to the editor",
+    },
     songFile: {
       downloadFile: "Download song file (.json)",
       downloadHint:

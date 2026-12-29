@@ -68,10 +68,7 @@ export const useStageStore = defineStore("stage", {
         // A MÚSICA ESCOLHIDA, CONTANDO AS QUE SUMIRAM ANTES DELA
         const before = found.slice(0, start).filter((cipher) => cipher).length;
 
-        this.playlist = { id: playlist.id, name: playlist.name };
-        this.songs = songs;
-        this.shifts = songs.map(() => 0);
-        this.index = Math.min(before, songs.length - 1);
+        this.playSongs(playlist, songs, before);
       } catch (error) {
         if (request != playRequest) return;
 
@@ -80,6 +77,19 @@ export const useStageStore = defineStore("stage", {
       } finally {
         if (request == playRequest) this.loading = false;
       }
+    },
+
+    // MÚSICAS JÁ BAIXADAS (PLAYLIST DO ACERVO OU LINK COMPARTILHADO)
+    playSongs(
+      { id, name }: Pick<Playlist, "id" | "name">,
+      songs: Cipher[],
+      start = 0
+    ) {
+      this.playlist = { id, name };
+      this.songs = songs;
+      this.shifts = songs.map(() => 0);
+      this.index = Math.min(start, songs.length - 1);
+      useUiStore().setStageOpen(true);
     },
 
     go(index: number) {

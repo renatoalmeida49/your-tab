@@ -7,6 +7,13 @@ const routes = [
     name: "Home",
     component: Home,
   },
+  // LINK COMPARTILHADO. meta.shared: SEM A BARRA E OS ATALHOS DO EDITOR
+  {
+    path: "/s/:token",
+    name: "Shared",
+    component: () => import("../views/Shared.vue"),
+    meta: { shared: true },
+  },
 ];
 
 const router = createRouter({

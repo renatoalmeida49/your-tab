@@ -3,6 +3,9 @@ import type {
   CipherFields,
   CipherSummary,
   Playlist,
+  Share,
+  SharedContent,
+  ShareType,
   User,
 } from "@/types/library";
 
@@ -70,4 +73,13 @@ export const api = {
   updatePlaylist: (id: string, fields: PlaylistFields) =>
     request<Playlist>("PUT", `/playlists/${id}`, fields),
   deletePlaylist: (id: string) => request<void>("DELETE", `/playlists/${id}`),
+
+  listShares: () => request<Share[]>("GET", "/shares"),
+  // JÁ COMPARTILHADO: DEVOLVE O MESMO LINK
+  createShare: (type: ShareType, targetId: string) =>
+    request<Share>("POST", "/shares", { type, targetId }),
+  deleteShare: (token: string) => request<void>("DELETE", `/shares/${token}`),
+  // SEM SESSÃO: O QUE A BANDA ABRE
+  getShared: (token: string) =>
+    request<SharedContent>("GET", `/shared/${encodeURIComponent(token)}`),
 };

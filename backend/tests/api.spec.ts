@@ -76,7 +76,9 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await Promise.all(
-    ["ciphers", "playlists"].map((name) => db.collection(name).deleteMany({}))
+    ["ciphers", "playlists", "shares"].map((name) =>
+      db.collection(name).deleteMany({})
+    )
   );
 });
 
@@ -340,5 +342,145 @@ describe("playlists", () => {
     expect((await api("DELETE", `/api/playlists/${id}`)).statusCode).toBe(204);
     expect((await api("GET", `/api/playlists/${id}`)).statusCode).toBe(404);
     expect((await api("GET", `/api/ciphers/${a}`)).statusCode).toBe(200);
+  });
+});
+
+describe("compartilhar por link", () => {
+  const visitor = (token: string) =>
+    app.inject({ method: "GET", url: `/api/shared/${token}` });
+
+  async function setup() {
+    const api = as(await login("alice"));
+    const a = (
+      await api("POST", "/api/ciphers", { ...SONG, title: "A" })
+    ).json().id;
+    const b = (
+      await api("POST", "/api/ciphers", { ...SONG, title: "B" })
+    ).json().id;
+    const playlist = (
+      await api("POST", "/api/playlists", { name: "Show", cipherIds: [b, a] })
+    ).json().id;
+    const share = async (type: string, targetId: string) =>
+      (await api("POST", "/api/shares", { type, targetId })).json().token;
+
+    return { api, a, b, playlist, share };
+  }
+
+  it("a playlist abre sem sessão, na ordem, sem dados do dono", async () => {
+    const { a, b, playlist, share } = await setup();
+    const response = await visitor(await share("playlist", playlist));
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["x-robots-tag"]).toBe("noindex");
+    expect(response.json()).toMatchObject({
+      type: "playlist",
+      name: "Show",
+      cipherIds: [b, a],
+    });
+    expect(response.json().ciphers).toHaveLength(2);
+    expect(response.json().ciphers[0].parts).toEqual(SONG.parts);
+    expect(response.body).not.toMatch(/userId|alice|position/);
+  });
+
+  it("o link mostra sempre a versão atual", async () => {
+    const { api, a, playlist, share } = await setup();
+    const token = await share("playlist", playlist);
+
+    await api("PUT", `/api/ciphers/${a}`, { ...SONG, title: "A2", tone: "G" });
+    await api("PUT", `/api/playlists/${playlist}`, {
+      name: "Show 2",
+      cipherIds: [a],
+    });
+
+    const shared = (await visitor(token)).json();
+
+    expect(shared).toMatchObject({ name: "Show 2", cipherIds: [a] });
+    expect(shared.ciphers).toHaveLength(1);
+    expect(shared.ciphers[0]).toMatchObject({ title: "A2", tone: "G" });
+  });
+
+  it("a cifra avulsa abre sozinha", async () => {
+    const { a, share } = await setup();
+
+    expect((await visitor(await share("cipher", a))).json()).toMatchObject({
+      type: "cipher",
+      name: "A",
+      cipherIds: [a],
+      ciphers: [{ id: a, title: "A" }],
+    });
+  });
+
+  it("compartilhar de novo devolve o mesmo link; desativar troca", async () => {
+    const { api, playlist, share } = await setup();
+    const [token, again] = await Promise.all([
+      share("playlist", playlist),
+      share("playlist", playlist),
+    ]);
+
+    expect(again).toBe(token);
+    expect((await api("GET", "/api/shares")).json()).toEqual([
+      { token, type: "playlist", targetId: playlist },
+    ]);
+
+    expect((await api("DELETE", `/api/shares/${token}`)).statusCode).toBe(204);
+    expect((await visitor(token)).statusCode).toBe(404);
+    expect((await api("DELETE", `/api/shares/${token}`)).statusCode).toBe(404);
+    expect(await share("playlist", playlist)).not.toBe(token);
+  });
+
+  it("outro usuário não compartilha, não vê e não desativa", async () => {
+    const { a, playlist, share } = await setup();
+    const token = await share("playlist", playlist);
+    const other = as(await login("bruno"));
+
+    for (const payload of [
+      { type: "playlist", targetId: playlist },
+      { type: "cipher", targetId: a },
+    ]) {
+      expect((await other("POST", "/api/shares", payload)).statusCode).toBe(
+        404
+      );
+    }
+    expect((await other("GET", "/api/shares")).json()).toEqual([]);
+    expect((await other("DELETE", `/api/shares/${token}`)).statusCode).toBe(
+      404
+    );
+    expect((await visitor(token)).statusCode).toBe(200);
+  });
+
+  it("excluir a playlist ou a cifra derruba o link", async () => {
+    const { api, a, playlist, share } = await setup();
+    const tokens = [
+      await share("playlist", playlist),
+      await share("cipher", a),
+    ];
+
+    await api("DELETE", `/api/playlists/${playlist}`);
+    await api("DELETE", `/api/ciphers/${a}`);
+
+    for (const token of tokens) {
+      expect((await visitor(token)).statusCode).toBe(404);
+    }
+    expect((await api("GET", "/api/shares")).json()).toEqual([]);
+  });
+
+  it("gerenciar links exige sessão", async () => {
+    const anonymous = as("");
+
+    expect((await anonymous("GET", "/api/shares")).statusCode).toBe(401);
+    expect((await anonymous("POST", "/api/shares", {})).statusCode).toBe(401);
+    expect((await anonymous("DELETE", "/api/shares/x")).statusCode).toBe(401);
+  });
+
+  it("recusa tipo ou id inválido", async () => {
+    const { api, a } = await setup();
+
+    for (const payload of [
+      { type: "user", targetId: a },
+      { type: "cipher", targetId: "x" },
+    ]) {
+      expect((await api("POST", "/api/shares", payload)).statusCode).toBe(400);
+    }
   });
 });

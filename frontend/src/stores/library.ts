@@ -19,6 +19,7 @@ import { useAuthStore } from "./auth";
 import { useConfirmStore } from "./confirm";
 import { useHistoryStore } from "./history";
 import { applySong, serializeSong } from "./snapshot";
+import { useShareStore } from "./share";
 import { useSongStore } from "./song";
 import { useUiStore } from "./ui";
 
@@ -84,7 +85,7 @@ export function cipherToSong(cipher: CipherFields): SavedSong {
   };
 }
 
-function fieldsOf(cipher: Cipher): CipherFields {
+export function fieldsOf(cipher: Cipher): CipherFields {
   const { title, artist, instrument, tuning, tone, parts } = cipher;
 
   return { title, artist, instrument, tuning, tone, parts };
@@ -148,6 +149,7 @@ export const useLibraryStore = defineStore("library", {
       this.ciphers = [];
       this.playlists = [];
       this.pendingSave = false;
+      useShareStore().$reset();
     },
 
     // CRIA A CIFRA NA PRIMEIRA VEZ; DEPOIS ATUALIZA A MESMA
@@ -449,9 +451,9 @@ export const useLibraryStore = defineStore("library", {
     // AS MÚSICAS DOS ARQUIVOS ENTRAM NO ACERVO NA ORDEM DO ARQUIVO; ARQUIVO DE
     // PLAYLIST RECRIA A PLAYLIST COM ELAS. MÚSICA IDÊNTICA A UMA DO ACERVO NÃO
     // É DUPLICADA: A PLAYLIST USA A QUE JÁ EXISTE. SE A API FALHAR NO MEIO, AS
-    // QUE JÁ ENTRARAM FICAM
-    async importSongs(contents: SongFileContent[]) {
-      if (this.transferring) return;
+    // QUE JÁ ENTRARAM FICAM. true SE TROUXE TODAS
+    async importSongs(contents: SongFileContent[]): Promise<boolean> {
+      if (this.transferring) return false;
 
       this.transferring = true;
 
@@ -511,8 +513,12 @@ export const useLibraryStore = defineStore("library", {
             { count: count - reused, reused }
           );
         }
+
+        return true;
       } catch (error) {
         reportApiError(error);
+
+        return false;
       } finally {
         this.transferring = false;
       }

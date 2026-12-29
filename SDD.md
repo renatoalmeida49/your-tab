@@ -56,6 +56,7 @@ your-tab/
 │   │   ├── auth/        login com Google e sessão
 │   │   ├── ciphers/     CRUD do acervo
 │   │   ├── playlists/   CRUD das playlists
+│   │   ├── shares/      links públicos de leitura
 │   │   ├── app.ts       montagem da API (plugins, rotas, erros)
 │   │   ├── config.ts    variáveis de ambiente (validadas na subida)
 │   │   ├── db.ts        coleções e índices
@@ -126,6 +127,17 @@ A cifra é salva **no mesmo formato que o editor do frontend usa** (`frontend/sr
 
 Índices: `{ userId, updatedAt }` e `{ cipherIds }`.
 
+### 3.4. Coleção `shares` (Os Links Públicos)
+
+* `_id` (ObjectId)
+* `token` (String - 128 bits aleatórios, vai na URL `/s/:token`)
+* `userId` (ObjectId, dono)
+* `type` (String - `playlist` ou `cipher`)
+* `targetId` (ObjectId - a playlist ou cifra compartilhada)
+* `createdAt` (Date)
+
+Índices: `{ token }` (único), `{ type, targetId }` (único: um link por item) e `{ userId }`.
+
 ---
 
 ## 4. Requisitos Funcionais e Fluxos
@@ -148,10 +160,12 @@ O Client ID do Google fica só no `.env` da API; o frontend o obtém em `GET /ap
 * **Playlists:** criação de listas ordenadas com cifras do acervo. Só é possível incluir cifras do próprio usuário.
 * **Exclusão de cifra:** a cifra é removida também de todas as playlists em que aparecia.
 * **Exclusão de playlist:** as cifras continuam no acervo.
+* **Compartilhamento:** o dono gera um link para uma playlist ou cifra. Quem tem o link vê e toca a versão atual, sem conta e só para leitura; quem tem conta pode salvar uma cópia independente. Desativar o link, ou excluir o item, derruba o acesso; compartilhar de novo gera outro link.
+* **Evolução prevista (não implementada):** edição por membros da banda com login Google, como uma lista de membros na playlist, separada dos links de leitura.
 
 ### 4.3. Endpoints da API
 
-Todas as rotas de `/api/ciphers` e `/api/playlists` exigem sessão (sem sessão: `401`).
+Todas as rotas de `/api/ciphers`, `/api/playlists` e `/api/shares` exigem sessão (sem sessão: `401`).
 
 | Método | Rota | Descrição | Respostas |
 |---|---|---|---|
@@ -170,6 +184,10 @@ Todas as rotas de `/api/ciphers` e `/api/playlists` exigem sessão (sem sessão:
 | `GET` | `/api/playlists/:id` | Playlist | `200`, `404` |
 | `PUT` | `/api/playlists/:id` | Substitui nome e ordem das cifras | `200`, `400`, `404` |
 | `DELETE` | `/api/playlists/:id` | Apaga a playlist | `204`, `404` |
+| `GET` | `/api/shares` | Links ativos do usuário | `200` |
+| `POST` | `/api/shares` | Cria o link, ou devolve o existente (`{ type, targetId }`) | `200`, `400`, `404` |
+| `DELETE` | `/api/shares/:token` | Desativa o link | `204`, `404` |
+| `GET` | `/api/shared/:token` | Conteúdo do link, **sem sessão** | `200`, `404` |
 
 Erros de validação respondem `400` com `{ error, issues }`. Demais erros respondem `{ error }`.
 
@@ -223,6 +241,7 @@ Sem um BaaS, as regras de acesso ficam na própria API:
 * **Isolamento por usuário:** toda leitura, edição e exclusão filtra por `userId` da sessão. Cifra ou playlist de outro usuário responde `404`, como se não existisse (não revela que o documento existe).
 * **Dono definido pelo servidor:** o `userId` nunca vem do corpo da requisição; é sempre o da sessão. Não é possível criar ou mover documentos para outro usuário.
 * **Playlists:** só aceitam IDs de cifras do próprio usuário (`400` caso contrário).
+* **Links públicos:** única exceção ao isolamento. `GET /api/shared/:token` só lê, só o item daquele link, e não devolve nenhum dado do dono. O token é aleatório, e a resposta não vai para cache nem para buscadores.
 * **Sessão:** JWT assinado com `JWT_SECRET`, em cookie `httpOnly` (o JavaScript da página não acessa) e `sameSite=lax` (outros sites não conseguem enviar requisições de escrita com a sessão do usuário).
 * **Login:** o ID token do Google é validado no servidor, incluindo o `audience` (`GOOGLE_CLIENT_ID`); contas sem e-mail verificado são recusadas.
 * **Validação de entrada:** todo corpo de requisição passa por schemas Zod, com limites de tamanho (título, quantidade de partes, cifras por playlist).
@@ -232,7 +251,7 @@ Sem um BaaS, as regras de acesso ficam na própria API:
 
 ## 7. Testes
 
-A API tem testes de ponta a ponta (`backend/tests/api.spec.ts`) que sobem um MongoDB em memória e substituem a validação do Google por uma versão falsa, sem precisar de rede nem de credenciais. Eles cobrem: login e sessão, CRUD de cifras e playlists, validação de formato, isolamento entre usuários e a remoção de cifras apagadas das playlists.
+A API tem testes de ponta a ponta (`backend/tests/api.spec.ts`) que sobem um MongoDB em memória e substituem a validação do Google por uma versão falsa, sem precisar de rede nem de credenciais. Eles cobrem: login e sessão, CRUD de cifras e playlists, validação de formato, isolamento entre usuários a remoção de cifras apagadas das playlists e os links públicos.
 
 ```bash
 cd backend

@@ -22,6 +22,7 @@ export class FakeApi {
   googleClientId = "";
   ciphers: Doc[] = [];
   playlists: Doc[] = [];
+  shares: { token: string; type: string; targetId: string }[] = [];
   // CORPO DE CADA ESCRITA, PARA OS TESTES CONFERIREM O QUE O APP ENVIOU
   writes: { method: string; path: string; body: unknown }[] = [];
   // RESPOSTAS DE ERRO QUE O TESTE ESPERA: O NAVEGADOR AS LOGA NO CONSOLE
@@ -46,6 +47,37 @@ export class FakeApi {
 
     this.playlists.unshift(doc);
     return doc;
+  }
+
+  addShare(type: "playlist" | "cipher", targetId: string): string {
+    const found = this.shares.find(
+      (share) => share.type == type && share.targetId == targetId
+    );
+
+    if (found) return found.token;
+
+    const token = `token${++this.lastId}`;
+
+    this.shares.push({ token, type, targetId });
+    return token;
+  }
+
+  // O QUE O LINK MOSTRA (null: NÃO EXISTE OU FOI DESATIVADO)
+  private shared(token: string) {
+    const share = this.shares.find((item) => item.token == token);
+
+    if (!share) return null;
+
+    const playlist = this.playlists.find((doc) => doc.id == share.targetId);
+    const cipherIds = (playlist?.cipherIds as string[]) ?? [share.targetId];
+    const ciphers = this.ciphers.filter((doc) => cipherIds.includes(doc.id));
+
+    return {
+      type: share.type,
+      name: playlist?.name ?? ciphers[0].title,
+      cipherIds,
+      ciphers,
+    };
   }
 
   async install(page: Page): Promise<void> {
@@ -88,9 +120,33 @@ export class FakeApi {
       return json(204);
     }
 
+    if (path.startsWith("/shared/")) {
+      const content = this.shared(path.split("/")[2]);
+
+      return content
+        ? json(200, content)
+        : json(404, { error: "Link não encontrado" });
+    }
+
     if (!this.user) return json(401, { error: "Não autenticado" });
 
     const [, collection, id] = path.split("/");
+
+    if (collection == "shares") {
+      if (method == "GET") return json(200, this.shares);
+      if (method == "POST") {
+        const token = this.addShare(body.type, body.targetId);
+
+        return json(
+          200,
+          this.shares.find((share) => share.token == token)
+        );
+      }
+
+      this.shares = this.shares.filter((share) => share.token != id);
+      return json(204);
+    }
+
     const list =
       collection == "ciphers"
         ? this.ciphers
