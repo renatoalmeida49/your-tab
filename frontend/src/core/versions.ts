@@ -1,7 +1,7 @@
 // VERSÕES DE UMA MÚSICA (EX: BAIXO E VIOLÃO): TÍTULO E ARTISTA SÃO COMUNS, O
 // RESTO É DE CADA UMA
 
-import type { SongVersion, VersionSummary } from "@/types/song";
+import type { Instrument, SongVersion, VersionSummary } from "@/types/song";
 
 // O id DA PRIMEIRA VERSÃO DE TODA MÚSICA. A API USA O MESMO PARA AS CIFRAS DE
 // ANTES DAS VERSÕES (backend/src/ciphers/doc.ts)
@@ -35,6 +35,36 @@ export function pickVersion<T extends { id: string }>(
   id?: string
 ): T {
   return versions[versionIndex(versions, id)];
+}
+
+// A VERSÃO PARA QUEM TOCA `instrument`. A ESCOLHIDA (id) VALE SE JÁ FOR DELE;
+// SENÃO, A PRIMEIRA DELE. MÚSICA SEM VERSÃO PARA ELE FICA NA ESCOLHIDA
+export function instrumentVersionIndex(
+  versions: Pick<VersionSummary, "id" | "instrument">[],
+  instrument: Instrument | null,
+  id?: string
+): number {
+  const chosen = versionIndex(versions, id);
+
+  if (!instrument || versions[chosen].instrument == instrument) return chosen;
+
+  const own = versions.findIndex((item) => item.instrument == instrument);
+
+  return own < 0 ? chosen : own;
+}
+
+// OS INSTRUMENTOS ENTRE OS QUAIS QUEM ABRE O LINK ESCOLHE. VAZIO QUANDO A
+// ESCOLHA NÃO MUDARIA NADA: NENHUMA MÚSICA TEM VERSÃO PARA MAIS DE UM
+export function instrumentChoices(
+  songs: { versions: Pick<VersionSummary, "instrument">[] }[]
+): Instrument[] {
+  const lists = songs.map(({ versions }) => [
+    ...new Set(versions.map(({ instrument }) => instrument)),
+  ]);
+
+  return lists.some((list) => list.length > 1)
+    ? [...new Set(lists.flat())]
+    : [];
 }
 
 // O NOME DE CADA ABA: O QUE O USUÁRIO DEU OU O INSTRUMENTO. INSTRUMENTO

@@ -27,10 +27,28 @@
         {{ $t("components.library.songs", songs.length) }}
       </p>
 
+      <!-- UM LINK PARA A BANDA TODA: CADA UM DIZ O QUE TOCA -->
+      <section v-if="choices.length" class="shared__instruments">
+        <h2 id="shared-instruments">
+          {{ $t("components.shared.instrument") }}
+        </h2>
+        <div role="group" aria-labelledby="shared-instruments">
+          <button
+            v-for="option in choices"
+            :key="option"
+            class="shared__instrument"
+            :aria-pressed="option == instrument"
+            @click="choose(option)"
+          >
+            {{ $t(`components.tuning.${option}`) }}
+          </button>
+        </div>
+      </section>
+
       <div class="shared__actions">
         <TheButton
           class="shared__play"
-          :disabled="!songs.length"
+          :disabled="!songs.length || mustChoose"
           @click="play(0)"
         >
           <Play :size="16" />
@@ -51,6 +69,7 @@
         <li v-for="({ song, tone, detail }, index) in rows" :key="index">
           <button
             class="shared__song"
+            :disabled="mustChoose"
             :title="$t('components.library.playFrom')"
             @click="play(index)"
           >
@@ -74,15 +93,31 @@ import { defineComponent } from "vue";
 import { mapActions, mapState } from "pinia";
 import { Check, LibraryBig, Play } from "lucide-vue-next";
 import { api, ApiError } from "@/core/api";
-import { versionIndex, versionLabels } from "@/core/versions";
+import {
+  instrumentChoices,
+  instrumentVersionIndex,
+  versionLabels,
+} from "@/core/versions";
 import { useAuthStore } from "@/stores/auth";
 import { fieldsOf, useLibraryStore } from "@/stores/library";
 import { useStageStore } from "@/stores/stage";
 import { useUiStore } from "@/stores/ui";
 import type { Cipher, SharedContent } from "@/types/library";
+import type { Instrument } from "@/types/song";
 import TheLogo from "@/widgets/app-bar/logo.vue";
 
 type Status = "loading" | "ready" | "missing" | "failed";
+
+// O INSTRUMENTO É DO MÚSICO, NÃO DO LINK: O PRÓXIMO JÁ ABRE NELE
+const STORAGE_KEY = "tab-builder:shared-instrument";
+
+function savedInstrument(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
 
 // O LINK QUE A BANDA RECEBE: SÓ LEITURA, SEM PRECISAR DE CONTA. AS CIFRAS VÊM
 // TODAS DE UMA VEZ: O PALCO CONTINUA FUNCIONANDO SE A REDE CAIR NO SHOW
@@ -100,6 +135,7 @@ export default defineComponent({
     return {
       status: "loading" as Status,
       content: null as SharedContent | null,
+      preferred: savedInstrument(),
       // O "SALVAR" ABRIU O LOGIN: SALVA ASSIM QUE ENTRAR
       pendingCopy: false,
       saving: false,
@@ -120,18 +156,36 @@ export default defineComponent({
         .filter((cipher) => cipher !== undefined);
     },
 
-    // CADA MÚSICA NA VERSÃO DA PLAYLIST: "Tom Jobim · Baixo"
+    choices(): Instrument[] {
+      return instrumentChoices(this.songs);
+    },
+
+    // null: AINDA NÃO ESCOLHEU, OU NÃO HÁ O QUE ESCOLHER
+    instrument(): Instrument | null {
+      return this.choices.find((option) => option == this.preferred) ?? null;
+    },
+
+    // SEM ESCOLHER, O GUITARRISTA TOCARIA A VERSÃO DO BAIXO SEM PERCEBER
+    mustChoose(): boolean {
+      return this.choices.length > 0 && !this.instrument;
+    },
+
+    // CADA MÚSICA NA VERSÃO QUE VAI TOCAR: "Tom Jobim · Baixo". SEM VERSÃO
+    // PARA O INSTRUMENTO: "Tom Jobim · Só tem Baixo"
     rows(): { song: Cipher; tone: string; detail: string }[] {
       return this.songs.map((song) => {
         const index = this.choiceOf(song);
         const labels = versionLabels(song.versions, (key) => this.$t(key));
+        const missing =
+          this.instrument && song.versions[index].instrument != this.instrument;
+        const version = missing
+          ? this.$t("components.shared.onlyVersion", { name: labels[index] })
+          : labels.length > 1 && labels[index];
 
         return {
           song,
           tone: song.versions[index].tone,
-          detail: [song.artist, labels.length > 1 && labels[index]]
-            .filter(Boolean)
-            .join(" · "),
+          detail: [song.artist, version].filter(Boolean).join(" · "),
         };
       });
     },
@@ -178,9 +232,24 @@ export default defineComponent({
       }
     },
 
-    // POSIÇÃO DA VERSÃO ESCOLHIDA POR QUEM COMPARTILHOU
+    choose(instrument: Instrument) {
+      this.preferred = instrument;
+
+      try {
+        localStorage.setItem(STORAGE_KEY, instrument);
+      } catch {
+        // SEM ARMAZENAMENTO: VALE SÓ ATÉ RECARREGAR
+      }
+    },
+
+    // POSIÇÃO DA VERSÃO PARA O INSTRUMENTO DE QUEM ABRIU. SEM ELA, A QUE QUEM
+    // COMPARTILHOU ESCOLHEU
     choiceOf(song: Cipher): number {
-      return versionIndex(song.versions, this.content?.versions[song.id]);
+      return instrumentVersionIndex(
+        song.versions,
+        this.instrument,
+        this.content?.versions[song.id]
+      );
     },
 
     play(start: number) {
@@ -188,7 +257,12 @@ export default defineComponent({
         {
           id: String(this.$route.params.token),
           name: this.name,
-          versions: this.content?.versions ?? {},
+          versions: Object.fromEntries(
+            this.songs.map((song) => [
+              song.id,
+              song.versions[this.choiceOf(song)].id,
+            ])
+          ),
         },
         this.songs,
         start
@@ -278,6 +352,40 @@ export default defineComponent({
     font-size: var(--text-sm);
   }
 
+  &__instruments {
+    h2 {
+      margin-bottom: var(--space-2);
+      font-size: var(--text-md);
+    }
+
+    div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+  }
+
+  &__instrument {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-surface-hover);
+    }
+
+    &[aria-pressed="true"] {
+      border-color: var(--color-accent);
+      background: var(--color-accent-soft);
+    }
+  }
+
   &__actions {
     display: flex;
     flex-wrap: wrap;
@@ -312,8 +420,12 @@ export default defineComponent({
     text-align: left;
     cursor: pointer;
 
-    &:hover {
+    &:hover:not(:disabled) {
       background: var(--color-surface-hover);
+    }
+
+    &:disabled {
+      cursor: default;
     }
   }
 

@@ -183,7 +183,7 @@ export const locale = {
         playlist: "Compartilhar playlist",
         cipher: "Compartilhar cifra",
       },
-      hint: "Quem tiver o link pode ver e tocar, sem precisar de conta. O link mostra sempre a versão atual salva no acervo.",
+      hint: "Quem tiver o link pode ver e tocar, sem precisar de conta. O link mostra sempre o que está salvo no acervo. Se as músicas tiverem versões para instrumentos diferentes, cada pessoa escolhe o seu ao abrir.",
       creating: "Criando o link…",
       link: "Link para compartilhar",
       copy: "Copiar link",
@@ -202,6 +202,8 @@ export const locale = {
       copy: "Salvar no meu acervo",
       copied: "Salvo no seu acervo",
       editor: "Ir para o editor",
+      instrument: "O que você vai tocar?",
+      onlyVersion: "Só tem {name}",
     },
     songFile: {
       downloadFile: "Baixar arquivo da música (.json)",
