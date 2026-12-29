@@ -67,6 +67,18 @@ describe("instrumentVersionIndex", () => {
     expect(instrumentVersionIndex(versions, "guitar", "c")).toBe(2);
   });
 
+  it("guitarra usa a de violão quando não há a dela", () => {
+    expect(instrumentVersionIndex(versions, "electric", "a")).toBe(1);
+    expect(instrumentVersionIndex(versions, "electric", "c")).toBe(2);
+    expect(
+      instrumentVersionIndex(
+        [...versions, { id: "d", instrument: "electric" }],
+        "electric",
+        "b"
+      )
+    ).toBe(3);
+  });
+
   it("sem instrumento, ou sem versão para ele, é a escolhida", () => {
     expect(instrumentVersionIndex(versions, null, "b")).toBe(1);
     expect(instrumentVersionIndex(versions, "ukulele", "b")).toBe(1);

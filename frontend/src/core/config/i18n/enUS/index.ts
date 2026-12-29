@@ -375,7 +375,8 @@ export const locale: MessageSchema = {
       undo: "Undo",
     },
     tuning: {
-      guitar: "Acoustic/Electric guitar",
+      guitar: "Acoustic guitar",
+      electric: "Electric guitar",
       bass: "Bass",
       ukulele: "Ukulele",
       stringCount: "Number of strings",

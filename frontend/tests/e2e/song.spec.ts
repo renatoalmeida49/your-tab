@@ -139,7 +139,8 @@ test.describe("idioma inglês", () => {
     await page.locator("#changeTuningBtn").click();
 
     await expect(page.locator(".tuning__menu li")).toHaveText([
-      "Acoustic/Electric guitar",
+      "Acoustic guitar",
+      "Electric guitar",
       "Ukulele",
       "Bass",
     ]);

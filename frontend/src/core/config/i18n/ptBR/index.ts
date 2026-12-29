@@ -378,7 +378,8 @@ export const locale = {
       undo: "Desfazer",
     },
     tuning: {
-      guitar: "Violão/Guitarra",
+      guitar: "Violão",
+      electric: "Guitarra",
       bass: "Baixo",
       ukulele: "Ukulele",
       stringCount: "Número de cordas",

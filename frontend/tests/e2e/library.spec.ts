@@ -91,7 +91,7 @@ test.describe("logado", () => {
 
     await openLibrary(page);
     await expect(page.locator(".library__cipher")).toContainText(
-      "Tom Jobim · Violão/Guitarra · F"
+      "Tom Jobim · Violão · F"
     );
     await page.locator(".library__open").click();
 

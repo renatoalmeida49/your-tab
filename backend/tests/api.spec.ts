@@ -521,13 +521,15 @@ describe("versões", () => {
 
   it("guarda várias versões da mesma música", async () => {
     const api = as(await login("alice"));
-    const song = { ...SONG, versions: [VERSION, BASS] };
+    const electric = { ...VERSION, id: "v3", instrument: "electric" };
+    const song = { ...SONG, versions: [VERSION, BASS, electric] };
     const { id } = (await api("POST", "/api/ciphers", song)).json();
 
     expect((await api("GET", `/api/ciphers/${id}`)).json()).toMatchObject(song);
     expect((await api("GET", "/api/ciphers")).json()[0].versions).toEqual([
       { id: "v1", name: "", instrument: "guitar", tone: "F" },
       { id: "v2", name: "Show", instrument: "bass", tone: "G" },
+      { id: "v3", name: "", instrument: "electric", tone: "F" },
     ]);
   });
 

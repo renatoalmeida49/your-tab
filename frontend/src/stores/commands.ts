@@ -116,7 +116,10 @@ export async function pasteSong(payload: {
   const adopt = differs && (!written || (await askToRetune(tuning)));
 
   if (adopt) {
-    instrument.applyTuning({ instrument: guessInstrument(tuning), tuning });
+    instrument.applyTuning({
+      instrument: guessInstrument(tuning, instrument.instrument),
+      tuning,
+    });
   }
 
   song.insertParts({

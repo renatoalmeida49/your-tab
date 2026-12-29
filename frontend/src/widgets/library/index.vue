@@ -838,7 +838,7 @@ export default defineComponent({
       this.addVersionId = pickVersion(cipher.versions, open).id;
     },
 
-    // "Tom Jobim · Violão/Guitarra · F · Atualizada em 21/10/2026 11:30"
+    // "Tom Jobim · Violão · F · Atualizada em 21/10/2026 11:30"
     details(cipher: CipherSummary): string {
       const date = new Date(cipher.updatedAt).toLocaleString(
         this.$i18n.locale == "enUS" ? "en-US" : "pt-BR",

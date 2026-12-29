@@ -31,6 +31,7 @@ import type { Instrument } from "@/types/song";
 
 const tabs: { instrument: Instrument; label: string }[] = [
   { instrument: "guitar", label: "components.tuning.guitar" },
+  { instrument: "electric", label: "components.tuning.electric" },
   { instrument: "ukulele", label: "components.tuning.ukulele" },
   { instrument: "bass", label: "components.tuning.bass" },
 ];
@@ -78,7 +79,9 @@ export default defineComponent({
 
     button {
       width: 100%;
-      height: 32px;
+      min-height: 32px;
+      height: 100%;
+      line-height: 1.2;
       border: none;
       border-radius: var(--radius-sm);
       background: none;

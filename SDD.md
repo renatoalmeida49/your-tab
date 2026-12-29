@@ -107,7 +107,7 @@ A cifra é salva **no mesmo formato que o editor do frontend usa** (`frontend/sr
 * `versions` (Array, de 1 a 10 - as versões da música, em ordem; ex: baixo e violão). Cada versão tem:
   * `id` (String, único na cifra)
   * `name` (String, opcional - vazio, o app mostra o instrumento)
-  * `instrument` (String - `guitar`, `bass` ou `ukulele`)
+  * `instrument` (String - `guitar` (violão), `electric` (guitarra), `bass` ou `ukulele`; antes da separação, `guitar` valia para violão e guitarra)
   * `tuning` (Array de Strings - afinação, uma nota por corda - ex: `["E","B","G","D","A","E"]`)
   * `tone` (String - ex: "C")
   * `parts` (Array - as partes da música, em ordem). Cada parte tem `id`, `type` e `info`:
@@ -168,7 +168,7 @@ O Client ID do Google fica só no `.env` da API; o frontend o obtém em `GET /ap
 * **Exclusão de cifra:** a cifra é removida também de todas as playlists em que aparecia.
 * **Exclusão de playlist:** as cifras continuam no acervo.
 * **Playlists no acervo:** aparecem fechadas e abrem uma por vez; o cabeçalho da aberta fica visível durante a rolagem.
-* **Compartilhamento:** o dono gera um link para uma playlist ou cifra. Quem tem o link vê e toca a versão atual, sem conta e só para leitura; quem tem conta pode salvar uma cópia independente. Se alguma música tem versões para instrumentos diferentes, quem abre escolhe o que vai tocar antes de ir para o palco; cada música abre na versão desse instrumento ou, se não houver, na que a playlist usa. Desativar o link, ou excluir o item, derruba o acesso; compartilhar de novo gera outro link.
+* **Compartilhamento:** o dono gera um link para uma playlist ou cifra. Quem tem o link vê e toca a versão atual, sem conta e só para leitura; quem tem conta pode salvar uma cópia independente. Se alguma música tem versões para instrumentos diferentes, quem abre escolhe o que vai tocar antes de ir para o palco; cada música abre na versão desse instrumento ou, se não houver, na de violão para quem toca guitarra (e vice-versa) ou na que a playlist usa. Desativar o link, ou excluir o item, derruba o acesso; compartilhar de novo gera outro link.
 * **Evolução prevista (não implementada):** edição por membros da banda com login Google, como uma lista de membros na playlist, separada dos links de leitura.
 
 ### 4.3. Endpoints da API

@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.locator("#changeTuningBtn").click();
 });
 
-type Form = "guitar" | "bass" | "ukulele";
+type Form = "guitar" | "electric" | "bass" | "ukulele";
 
 function openInstrument(page: Page, name: string) {
   return page.locator(".tuning__menu li", { hasText: name }).click();
@@ -66,6 +66,20 @@ test("afinação editada do ukulele é salva", async ({ page }) => {
   await confirm(page, "ukulele");
 
   await expect(tuningLabel(page)).toHaveText("B - E - C - G");
+});
+
+test("violão -> guitarra: mantém a afinação e fica salvo", async ({ page }) => {
+  await presets(page, "guitar").filter({ hasText: "Drop D" }).click();
+  await confirm(page, "guitar");
+
+  await page.locator("#changeTuningBtn").click();
+  await openInstrument(page, "Guitarra");
+  await confirm(page, "electric");
+  await expect(tuningLabel(page)).toHaveText("e - B - G - D - A - D");
+
+  await page.reload();
+  await page.locator("#changeTuningBtn").click();
+  await expect(page.locator(".tuning__menu li.active")).toHaveText("Guitarra");
 });
 
 test("Cancelar fecha o modal", async ({ page }) => {
