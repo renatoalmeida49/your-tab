@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 
+import { changedAt, type CaretTarget } from "@/core/writing";
 import { applySong, serializeSong } from "./snapshot";
 import { useInstrumentStore } from "./instrument";
 import { useSongStore } from "./song";
@@ -28,10 +29,15 @@ let current = "";
 let typing: { key: string | null; time: number } = { key: null, time: 0 };
 let batching = false;
 
-function restore(snapshot: string): void {
+// DEVOLVE ONDE A MÚSICA MUDOU
+function restore(snapshot: string): CaretTarget | null {
+  const before = useSongStore().parts;
+
   applySong(JSON.parse(snapshot));
   current = serializeSong();
   typing = { key: null, time: 0 };
+
+  return changedAt(before, useSongStore().parts);
 }
 
 export const useHistoryStore = defineStore("history", {
@@ -39,6 +45,8 @@ export const useHistoryStore = defineStore("history", {
     past: [] as string[],
     future: [] as string[],
     notice: null as Notice | null,
+    // ONDE O ÚLTIMO DESFAZER/REFAZER MEXEU: O Home LEVA O CURSOR PARA LÁ
+    restored: null as CaretTarget | null,
   }),
 
   actions: {
@@ -92,7 +100,7 @@ export const useHistoryStore = defineStore("history", {
 
       this.future.push(current);
       this.notice = null;
-      restore(target);
+      this.restored = restore(target);
     },
 
     redo() {
@@ -102,7 +110,7 @@ export const useHistoryStore = defineStore("history", {
 
       this.past.push(current);
       this.notice = null;
-      restore(target);
+      this.restored = restore(target);
     },
 
     // OUTRA MÚSICA NO EDITOR (EX: ABERTA DO ACERVO): O HISTÓRICO RECOMEÇA DELA

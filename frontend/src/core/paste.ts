@@ -82,8 +82,13 @@ function splitTabRows<T extends { label: string }>(rows: T[]): T[][] {
 // COMEÇO DE CADA LINHA: "\u200BG|---" NÃO PARECERIA TAB
 const INVISIBLE = /[\u200B-\u200D\u2060\uFEFF]/g;
 
+// SEM OS INVISÍVEIS E SEM A QUEBRA QUE SOBRA NO FIM AO COPIAR UMA LINHA
+export function cleanPaste(text: string): string {
+  return text.replace(/\r\n?/g, "\n").replace(INVISIBLE, "").replace(/\n$/, "");
+}
+
 export function parsePaste(text: string): PastedSong {
-  const lines = text.replace(/\r/g, "").replace(INVISIBLE, "").split("\n");
+  const lines = cleanPaste(text).split("\n");
   const parts: PastedPart[] = [];
   let tuning: string[] | null = null;
   let index = 0;

@@ -50,10 +50,24 @@
           >
             <DropdownMenuItem
               class="dropdown__item song-content__duplicate"
-              @select="duplicatePart(contentIndex)"
+              @select="duplicateParts([partId])"
             >
               <Copy :size="16" />
               {{ $t("components.songContent.duplicate") }}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              v-if="type != 'tab'"
+              class="dropdown__item song-content__convert"
+              @select="convertPart(contentIndex)"
+            >
+              <Replace :size="16" />
+              {{
+                $t(
+                  type == "verse"
+                    ? "components.songContent.toText"
+                    : "components.songContent.toVerse"
+                )
+              }}
             </DropdownMenuItem>
             <DropdownMenuItem
               class="dropdown__item song-content__move-up"
@@ -116,6 +130,7 @@ import {
   Copy,
   GripVertical,
   Plus,
+  Replace,
   Trash2,
 } from "lucide-vue-next";
 import { partOptions } from "@/core/config/parts";
@@ -137,10 +152,12 @@ export default defineComponent({
     DropdownMenuTrigger,
     GripVertical,
     Plus,
+    Replace,
     Trash2,
   },
 
   props: {
+    partId: { type: String, required: true },
     contentIndex: { type: Number, required: true },
     isLast: { type: Boolean, default: false },
     type: { type: String, required: true },
@@ -157,7 +174,8 @@ export default defineComponent({
   methods: {
     ...mapActions(useSongStore, [
       "addContentBetweenParts",
-      "duplicatePart",
+      "convertPart",
+      "duplicateParts",
       "movePart",
       "removePart",
     ]),

@@ -4,7 +4,9 @@
       class="tab-header__title"
       ref="title"
       role="textbox"
-      @keydown="validate"
+      @keydown="moveFromTitle"
+      @beforeinput="keepPlain"
+      @paste.prevent="pastePlain"
       @input="saveField('title', $event)"
       contenteditable
       :placeholder="$t('components.tabHeader.songName')"
@@ -13,7 +15,9 @@
       class="tab-header__artist"
       ref="artist"
       role="textbox"
-      @keydown="validate"
+      @keydown="moveFromArtist"
+      @beforeinput="keepPlain"
+      @paste.prevent="pastePlain"
       @input="saveField('artist', $event)"
       contenteditable
       :placeholder="$t('components.tabHeader.artistName')"
@@ -30,6 +34,8 @@
           role="textbox"
           :aria-label="$t('components.tabHeader.tone')"
           @keydown="validate"
+          @beforeinput="keepPlain"
+          @paste.prevent="pastePlain"
           @input="saveTone"
           contenteditable
         ></span>
@@ -81,6 +87,9 @@
 <script lang="ts">
 import { defineComponent } from "vue";
 import { mapActions, mapState } from "pinia";
+import { focusAt, getSelectionOffsets, writeText } from "@/core/caret";
+import { cleanPaste } from "@/core/paste";
+import { LINE_END } from "@/types/editor";
 import { useInstrumentStore } from "@/stores/instrument";
 import { useSongStore, type SongField } from "@/stores/song";
 import VersionTabs from "@/components/version-tabs/index.vue";
@@ -98,6 +107,13 @@ export default defineComponent({
     Plus,
     Tuning,
     VersionTabs,
+  },
+
+  emits: {
+    // Enter NO ARTISTA: COMEÇA A ESCREVER A MÚSICA
+    write: () => true,
+    // ↓ NO ARTISTA
+    leave: (column: number) => column >= 0,
   },
 
   data() {
@@ -144,7 +160,12 @@ export default defineComponent({
     syncField(ref: HeaderField, value: string) {
       const element = this.$refs[ref] as HTMLElement;
 
-      if (element.innerText != value) element.innerText = value;
+      if (element.innerText == value) return;
+
+      // COM O CURSOR NELE (EX: Ctrl+Z), ELE NÃO VOLTA PARA O COMEÇO
+      const focused = document.activeElement == element;
+
+      writeText(element, value, focused ? value.length : undefined);
     },
 
     saveField(field: SongField, event: Event) {
@@ -164,6 +185,70 @@ export default defineComponent({
 
     validate(event: KeyboardEvent) {
       if (event.key == "Enter") event.preventDefault();
+    },
+
+    // UMA LINHA SÓ E SEM FORMATAÇÃO
+    keepPlain(event: InputEvent) {
+      const blocked = /^format|^insert(Paragraph|LineBreak)$/;
+
+      if (blocked.test(event.inputType)) event.preventDefault();
+    },
+
+    pastePlain(event: ClipboardEvent) {
+      const element = event.currentTarget as HTMLElement;
+      const text = element.innerText;
+      const { start, end } = getSelectionOffsets(element) ?? {
+        start: text.length,
+        end: text.length,
+      };
+      const content = cleanPaste(event.clipboardData?.getData("text") ?? "")
+        .replace(/\s*\n\s*/g, " ")
+        .trim();
+
+      writeText(
+        element,
+        text.slice(0, start) + content + text.slice(end),
+        start + content.length
+      );
+      element.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    },
+
+    // DO TÍTULO PARA O ARTISTA E DELE PARA A MÚSICA, SEM TIRAR A MÃO DO TECLADO
+    moveFromTitle(event: KeyboardEvent) {
+      if (event.isComposing || event.shiftKey) return;
+      if (event.key != "Enter" && event.key != "ArrowDown") return;
+
+      event.preventDefault();
+      this.focusArtist(event.key == "Enter" ? LINE_END : this.column(event));
+    },
+
+    moveFromArtist(event: KeyboardEvent) {
+      if (event.isComposing || event.shiftKey) return;
+
+      const column = this.column(event);
+
+      if (event.key == "Enter") this.$emit("write");
+      else if (event.key == "ArrowDown") this.$emit("leave", column);
+      else if (event.key == "ArrowUp") this.focusField("title", column);
+      else return;
+
+      event.preventDefault();
+    },
+
+    column(event: KeyboardEvent): number {
+      return (
+        getSelectionOffsets(event.currentTarget as HTMLElement)?.start ?? 0
+      );
+    },
+
+    focusField(field: SongField, column: number) {
+      const element = this.$refs[field] as HTMLElement;
+
+      focusAt(element, Math.min(column, element.innerText.length));
+    },
+
+    focusArtist(column: number) {
+      this.focusField("artist", column);
     },
   },
 });

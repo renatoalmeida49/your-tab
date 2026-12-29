@@ -114,8 +114,7 @@ test.describe("seletor '/'", () => {
     page,
   }) => {
     await addFromMenu(page, "textField");
-    await page.keyboard.type("letra");
-    await page.keyboard.press("/");
+    await page.keyboard.type("letra /");
 
     await partSelect(page).locator(".text-field__option").nth(0).click();
 

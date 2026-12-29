@@ -74,3 +74,68 @@ export function focusAt(element: HTMLElement, offset: number): void {
   element.focus();
   setCaret(element, offset);
 }
+
+// --- LINHAS DE TEXTO (LETRA E ACORDES) ---
+
+// UM "\n" NO FIM SÓ APARECE NA TELA SE HOUVER OUTRO DEPOIS DELE: O ÚLTIMO É
+// SÓ DO DOM, NÃO DO TEXTO
+export function readText(element: HTMLElement): string {
+  return element.innerText.replace(/\n$/, "");
+}
+
+export function writeText(
+  element: HTMLElement,
+  text: string,
+  caret?: number
+): void {
+  element.textContent = text.endsWith("\n") ? `${text}\n` : text;
+
+  if (caret != null) setCaret(element, Math.min(caret, text.length));
+}
+
+// A PONTA DA SELEÇÃO QUE ANDA COM Shift+SETAS
+export function getFocusOffset(element: HTMLElement): number | null {
+  const selection = window.getSelection();
+
+  if (!selection?.focusNode || !element.contains(selection.focusNode)) {
+    return null;
+  }
+
+  return offsetOf(element, selection.focusNode, selection.focusOffset);
+}
+
+// ONDE COMEÇA CADA LINHA COMO APARECE NA TELA: UMA LETRA COMPRIDA QUEBRA EM
+// VÁRIAS NO CELULAR, E O Shift+Enter TAMBÉM QUEBRA
+export function lineStarts(element: HTMLElement): number[] {
+  const text = readText(element);
+  const node = element.firstChild;
+  const starts = [0];
+
+  // TEXTO EM VÁRIOS NÓS (COMPOSIÇÃO DO TECLADO): SÓ AS QUEBRAS ESCRITAS
+  const simple =
+    element.childNodes.length == 1 && node?.nodeType == Node.TEXT_NODE;
+  const range = document.createRange();
+  let top: number | null = null;
+
+  for (let index = 0; index < text.length; index++) {
+    if (text[index - 1] == "\n") {
+      starts.push(index);
+      top = null;
+    }
+
+    if (!simple || text[index] == "\n") continue;
+
+    range.setStart(node!, index);
+    range.setEnd(node!, index + 1);
+
+    const rect = range.getClientRects()[0];
+
+    if (!rect) continue;
+    if (top != null && rect.top > top + rect.height / 2) starts.push(index);
+    top = rect.top;
+  }
+
+  if (text.endsWith("\n")) starts.push(text.length);
+
+  return starts;
+}

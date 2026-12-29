@@ -3,6 +3,17 @@ import { defineStore } from "pinia";
 import { transposeChord, transposeText } from "@/core/chords";
 import { createId } from "@/core/ids";
 import { createTab, notesLostByRetune, retune, transposeTab } from "@/core/tab";
+import {
+  convertPart,
+  duplicateParts,
+  joinWithPrevious,
+  pasteLines,
+  shiftParts,
+  splitPart,
+  type CaretTarget,
+  type Edited,
+  type TextRange,
+} from "@/core/writing";
 import type {
   Part,
   PartType,
@@ -151,6 +162,9 @@ export const useSongStore = defineStore("song", {
         (part) => part.id == payload.replaceId
       );
 
+      // O CURSOR FICA NO FIM DO QUE FOI COLADO
+      this.setFocusId(created[created.length - 1]?.id ?? null);
+
       if (replaced >= 0) this.parts.splice(replaced, 1, ...created);
       else this.parts.splice(payload.index, 0, ...created);
     },
@@ -172,28 +186,49 @@ export const useSongStore = defineStore("song", {
       useHistoryStore().notify("components.toast.partsRemoved");
     },
 
-    // JUNTA O TEXTO DA PARTE DE BAIXO NO FIM DA DE CIMA (Backspace NO COMEÇO
-    // DA LINHA, Delete NO FIM). SÓ ENTRE CAMPOS DE TEXTO
-    mergeWithNext(index: number) {
-      const [part, next] = [this.parts[index], this.parts[index + 1]];
+    // --- ESCRITA (core/writing.ts): DEVOLVEM ONDE O CURSOR FICA ---
 
-      if (part?.type != "textField" || next?.type != "textField") return;
+    applyEdit(edited: Edited | null): CaretTarget | null {
+      if (edited) this.parts = edited.parts;
 
-      part.info.text += next.info.text;
-      this.parts.splice(index + 1, 1);
+      return edited?.caret ?? null;
     },
 
-    // CÓPIA LOGO ABAIXO DA ORIGINAL, COM ID NOVO
-    duplicatePart(index: number) {
+    splitPart(range: TextRange) {
+      return this.applyEdit(splitPart(this.parts, range));
+    },
+
+    joinLine(index: number) {
+      return this.applyEdit(joinWithPrevious(this.parts, index));
+    },
+
+    pasteLines(range: TextRange, lines: string[]) {
+      return this.applyEdit(pasteLines(this.parts, range, lines));
+    },
+
+    // TEXTO ↔ ACORDES
+    convertPart(index: number) {
       const part = this.parts[index];
 
-      if (!part) return;
+      if (part) this.parts.splice(index, 1, convertPart(part));
+    },
 
-      this.parts.splice(index + 1, 0, {
-        ...part,
-        id: createId(),
-        info: { ...part.info },
-      } as Part);
+    // CÓPIAS LOGO ABAIXO DAS ORIGINAIS, COM IDS NOVOS (DEVOLVIDOS)
+    duplicateParts(ids: string[]): string[] {
+      const copied = duplicateParts(this.parts, ids);
+
+      this.parts = copied.parts;
+
+      return copied.ids;
+    },
+
+    // false: JÁ ESTÁ NA PONTA
+    shiftParts(ids: string[], step: -1 | 1): boolean {
+      const parts = shiftParts(this.parts, ids, step);
+
+      if (parts) this.parts = parts;
+
+      return !!parts;
     },
 
     // step -1 SOBE, 1 DESCE. NAS PONTAS NÃO FAZ NADA

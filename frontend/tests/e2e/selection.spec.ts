@@ -230,9 +230,10 @@ test.describe("seleção de blocos com o teclado", () => {
   test("Esc com o seletor do '/' aberto só fecha o seletor", async ({
     page,
   }) => {
-    await texts(page, "a");
+    await texts(page, "a ");
 
     await page.keyboard.press("/");
+    await expect(page.locator(".text-field__select.show")).toHaveCount(1);
     await page.keyboard.press("Escape");
 
     await expect(page.locator(".text-field__select.show")).toHaveCount(0);
@@ -359,6 +360,7 @@ test.describe("juntar linhas", () => {
 
     await page.keyboard.press("Backspace");
     expect(await songParts(page)).toEqual(["verse", "text:letra"]);
+    await expect(selected(page)).toHaveCount(1);
   });
 
   test("Backspace numa linha de acordes vazia a remove", async ({ page }) => {

@@ -60,13 +60,14 @@ export const locale = {
       insertBelow: "Inserir abaixo",
       actions: "Arraste para mover ou clique para mais ações",
       duplicate: "Duplicar",
+      toText: "Transformar em texto",
+      toVerse: "Transformar em acordes",
       moveUp: "Mover para cima",
       moveDown: "Mover para baixo",
       remove: "Remover",
     },
     verse: {
-      placeholder:
-        "Insira aqui os acordes. Pressione 'enter' para novo campo de texto",
+      placeholder: "Escreva os acordes. 'Enter' vai para a letra",
     },
     menu: {
       tab: "Tab",
@@ -309,7 +310,6 @@ export const locale = {
           description:
             "Num campo de texto, abre o seletor para inserir tab ou verso",
         },
-        { keys: "Enter", description: "Cria um campo de texto abaixo" },
         {
           keys: "↑+↓",
           description: "Move o cursor entre as partes, mantendo a coluna",
@@ -322,7 +322,24 @@ export const locale = {
         {
           keys: "Backspace",
           description:
-            "No começo da linha, junta com a de cima (Delete, no fim, junta com a de baixo)",
+            "No começo da linha, junta com a de cima (Delete, no fim, junta com a de baixo). Nos acordes, transforma em texto",
+        },
+        {
+          keys: "Enter",
+          description:
+            "Divide a linha no cursor; se houver acordes em cima, eles vão junto com a letra",
+        },
+        {
+          keys: "Shift+Enter",
+          description: "Quebra a linha sem sair do bloco de texto",
+        },
+        {
+          keys: "Ctrl+Shift+↑/↓",
+          description: "Move a linha (ou as linhas selecionadas)",
+        },
+        {
+          keys: "Ctrl+D",
+          description: "Duplica a linha (ou as linhas selecionadas)",
         },
         {
           keys: "Arrastar",
@@ -331,7 +348,8 @@ export const locale = {
         },
         {
           keys: "Esc",
-          description: "Seleciona a linha atual; Shift+↑/↓ aumenta a seleção",
+          description:
+            "Seleciona a linha atual; Shift+↑/↓ também seleciona e aumenta a seleção",
         },
         {
           keys: "Shift+Clique",

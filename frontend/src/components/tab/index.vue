@@ -16,8 +16,8 @@
 import { defineComponent, type PropType } from "vue";
 import { mapActions, mapState } from "pinia";
 import { useSongStore } from "@/stores/song";
-import { getSelectionOffsets, setCaret } from "@/core/caret";
-import { partEmits, type FocusTarget } from "@/types/editor";
+import { getFocusOffset, getSelectionOffsets, setCaret } from "@/core/caret";
+import { LINE_END, tabEmits, type FocusTarget } from "@/types/editor";
 import type { TabInfo } from "@/types/song";
 import {
   cursorToPosition,
@@ -39,7 +39,7 @@ function clean(text: string): string {
 export default defineComponent({
   name: "Tab",
 
-  emits: partEmits,
+  emits: tabEmits,
 
   props: {
     partId: { type: String, required: true },
@@ -205,15 +205,29 @@ export default defineComponent({
         return;
       }
 
+      if (event.key == "ArrowLeft" || event.key == "ArrowRight") {
+        return this.leaveSideways(event);
+      }
+
       if (event.key != "ArrowUp" && event.key != "ArrowDown") return;
 
-      const { text, cursor } = this.selection();
+      const { text } = this.selection();
+      const cursor = positionToCursor(text, getFocusOffset(this.pre()) ?? 0);
       const lastLine = text.split("\n").length - 1;
       const leaving =
         (event.key == "ArrowUp" && cursor.line == 0) ||
         (event.key == "ArrowDown" && cursor.line == lastLine);
 
       if (!leaving) return;
+
+      if (event.shiftKey) {
+        event.preventDefault();
+        this.$emit("selectLines", {
+          direction: event.key == "ArrowUp" ? "up" : "down",
+          index: this.songIndex,
+        });
+        return;
+      }
 
       this.$emit("moveCursor", {
         direction: event.key == "ArrowUp" ? "up" : "down",
@@ -224,9 +238,42 @@ export default defineComponent({
       event.preventDefault();
     },
 
+    // ← NO COMEÇO DA PRIMEIRA CORDA E → NO FIM DA ÚLTIMA SAEM DA TAB
+    leaveSideways(event: KeyboardEvent) {
+      if (event.shiftKey || event.ctrlKey || event.metaKey) return;
+
+      const { text, start, end, cursor } = this.selection();
+      const left = event.key == "ArrowLeft";
+      const leaving = left
+        ? cursor.line == 0 && cursor.column <= firstColumn(text.split("\n")[0])
+        : start == text.length;
+
+      if (start != end || !leaving) return;
+
+      event.preventDefault();
+      this.$emit("moveCursor", {
+        direction: left ? "up" : "down",
+        index: this.songIndex,
+        column: left ? LINE_END : 0,
+      });
+    },
+
+    caretOffset(): number | null {
+      return document.activeElement == this.$el
+        ? getFocusOffset(this.pre())
+        : null;
+    },
+
     // ENTRANDO PELAS SETAS: DE CIMA CAI NA PRIMEIRA CORDA, DE BAIXO NA ÚLTIMA
-    focusAt({ direction, column }: FocusTarget) {
+    focusAt({ direction, column, offset }: FocusTarget) {
       const text = this.text();
+
+      if (offset != null) {
+        (this.$el as HTMLElement).focus();
+        setCaret(this.pre(), Math.min(offset, text.length));
+        return;
+      }
+
       const rows = text.split("\n");
       const line = direction == "down" ? 0 : rows.length - 1;
       const safeColumn = Math.max(column, firstColumn(rows[line]));
