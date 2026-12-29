@@ -62,12 +62,14 @@ export const locale: MessageSchema = {
       insertBelow: "Insert below",
       actions: "Drag to move or click for more actions",
       duplicate: "Duplicate",
+      toText: "Turn into text",
+      toVerse: "Turn into chords",
       moveUp: "Move up",
       moveDown: "Move down",
       remove: "Remove",
     },
     verse: {
-      placeholder: "Enter the chords here. Press 'enter' for new text field",
+      placeholder: "Write the chords. 'Enter' goes to the lyrics",
     },
     menu: {
       tab: "Tab",
@@ -306,7 +308,6 @@ export const locale: MessageSchema = {
           description:
             "In a text field, opens the picker to insert a tab or verse",
         },
-        { keys: "Enter", description: "Creates a text field below" },
         {
           keys: "↑+↓",
           description: "Moves the cursor between parts, keeping the column",
@@ -319,7 +320,24 @@ export const locale: MessageSchema = {
         {
           keys: "Backspace",
           description:
-            "At the start of a line, joins it with the one above (Delete, at the end, joins the one below)",
+            "At the start of a line, joins it with the one above (Delete, at the end, joins the one below). On chords, turns them into text",
+        },
+        {
+          keys: "Enter",
+          description:
+            "Splits the line at the cursor; chords above it go along with the lyrics",
+        },
+        {
+          keys: "Shift+Enter",
+          description: "Breaks the line without leaving the text block",
+        },
+        {
+          keys: "Ctrl+Shift+↑/↓",
+          description: "Moves the line (or the selected lines)",
+        },
+        {
+          keys: "Ctrl+D",
+          description: "Duplicates the line (or the selected lines)",
         },
         {
           keys: "Drag",
@@ -329,7 +347,7 @@ export const locale: MessageSchema = {
         {
           keys: "Esc",
           description:
-            "Selects the current line; Shift+↑/↓ extends the selection",
+            "Selects the current line; Shift+↑/↓ also selects and extends the selection",
         },
         {
           keys: "Shift+Click",

@@ -76,7 +76,7 @@ test.describe("campos de texto", () => {
 test.describe("seletor de partes (/)", () => {
   test.beforeEach(async ({ page }) => {
     await addFromMenu(page, "textField");
-    await page.keyboard.type("linha");
+    await page.keyboard.type("linha ");
   });
 
   test("'/' seguido de Enter insere uma tab abaixo", async ({ page }) => {
@@ -110,7 +110,7 @@ test.describe("seletor de partes (/)", () => {
     await page.keyboard.press("Escape");
 
     await expect(partSelect(page)).toHaveCount(0);
-    expect(await songParts(page)).toEqual(["text:linha"]);
+    expect(await songParts(page)).toEqual(["text:linha /"]);
   });
 });
 

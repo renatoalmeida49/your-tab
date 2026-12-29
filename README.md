@@ -11,6 +11,7 @@ Ao final você pode gerar um PDF pronto para uso em sua pasta de músicas ou um 
 Recursos do editor:
 
 * Blocos de texto, verso (acordes alinhados com a letra) e tab, que podem ser inseridos, duplicados, movidos e removidos
+* Escrita como no Notion: `Enter` divide a linha no cursor (com os acordes de cima), `Backspace` junta, `Shift+Enter` quebra dentro do bloco, `Ctrl+Shift+↑/↓` move e `Ctrl+D` duplica
 * `/` num campo de texto insere tab ou verso; `Ctrl+K` abre a paleta de comandos; `?` mostra a ajuda e os atalhos
 * Desfazer/refazer (`Ctrl+Z` / `Ctrl+Shift+Z`) na música inteira
 * Transposição de tom (acordes e tom) mantendo cada acorde na sua coluna

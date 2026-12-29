@@ -5,7 +5,11 @@
       class="home__song"
       :class="{ 'home__song--selecting': selecting }"
     >
-      <TabHeader />
+      <TabHeader
+        ref="header"
+        @write="startWriting"
+        @leave="(column) => song.length && focusPart(0, 'down', column)"
+      />
 
       <VueDraggable
         :model-value="song"
@@ -16,6 +20,7 @@
         <SongContent
           v-for="(part, index) in song"
           :key="part.id"
+          :partId="part.id"
           :contentIndex="index"
           :isLast="index == song.length - 1"
           :type="part.type"
@@ -27,9 +32,7 @@
             :partId="part.id"
             :info="part.info"
             :songIndex="index"
-            @newTextField="newTextField"
-            @moveCursor="moveCursor"
-            @join="join"
+            v-on="listeners[part.type]"
           ></component>
         </SongContent>
       </VueDraggable>
@@ -58,12 +61,19 @@ import {
   type VerticalSpan,
 } from "@/core/blocks";
 import type { Part, PartType } from "@/types/song";
-import type {
-  Direction,
-  FocusablePart,
-  JoinPayload,
-  MoveCursorPayload,
-  NewTextFieldPayload,
+import { parsePaste } from "@/core/paste";
+import { nextLine, type CaretTarget, type TextRange } from "@/core/writing";
+import { pasteSong } from "@/stores/commands";
+import { useHistoryStore } from "@/stores/history";
+import {
+  LINE_END,
+  type Direction,
+  type FocusablePart,
+  type JoinPayload,
+  type MoveCursorPayload,
+  type NewTextFieldPayload,
+  type PasteLinesPayload,
+  type SelectLinesPayload,
 } from "@/types/editor";
 import { VueDraggable } from "vue-draggable-plus";
 import EmptyState from "@/components/empty-state/index.vue";
@@ -82,9 +92,6 @@ const componentList: Record<PartType, unknown> = {
 // ARRASTO QUE COMEÇA FORA DAS LINHAS (MARGEM, FIM DA FOLHA): QUANTOS PIXELS
 // ATÉ VIRAR SELEÇÃO, PARA UM CLIQUE TREMIDO CONTINUAR SENDO CLIQUE
 const DRAG_THRESHOLD = 4;
-
-// "FIM DA LINHA": OS focusAt LIMITAM A COLUNA AO TAMANHO DO TEXTO
-const LINE_END = Number.MAX_SAFE_INTEGER;
 
 interface Drag {
   // EM COORDENADAS DA PÁGINA (pageY): A FOLHA PODE ROLAR DURANTE O ARRASTO
@@ -128,6 +135,35 @@ export default defineComponent({
   computed: {
     ...mapState(useSongStore, { song: "parts" }),
     ...mapState(useUiStore, ["selectedParts", "overlayOpen"]),
+    ...mapState(useHistoryStore, ["restored"]),
+
+    // OS EVENTOS QUE CADA TIPO DE PARTE EMITE (types/editor.ts)
+    listeners() {
+      const cursor = {
+        moveCursor: this.moveCursor,
+        selectLines: this.selectLines,
+      };
+      const line = {
+        ...cursor,
+        split: this.split,
+        join: this.join,
+        pasteLines: this.pasteInto,
+      };
+
+      return {
+        textField: line,
+        verse: line,
+        tab: { ...cursor, newTextField: this.newTextField },
+      };
+    },
+  },
+
+  watch: {
+    // Ctrl+Z ENQUANTO ESCREVE: O CURSOR VAI PARA O QUE VOLTOU. PELO BOTÃO, O
+    // FOCO NÃO ESTAVA NA MÚSICA, E NO CELULAR O TECLADO NÃO DEVE ABRIR
+    restored(caret: CaretTarget | null) {
+      if (this.focusedIndex() != null) this.placeCaret(caret);
+    },
   },
 
   mounted() {
@@ -135,6 +171,7 @@ export default defineComponent({
     window.addEventListener("keydown", this.handleSelectionKeys);
     document.addEventListener("copy", this.copySelection);
     document.addEventListener("cut", this.copySelection);
+    document.addEventListener("paste", this.pasteBelow);
   },
 
   beforeUnmount() {
@@ -142,6 +179,7 @@ export default defineComponent({
     window.removeEventListener("keydown", this.handleSelectionKeys);
     document.removeEventListener("copy", this.copySelection);
     document.removeEventListener("cut", this.copySelection);
+    document.removeEventListener("paste", this.pasteBelow);
     this.stopDrag();
     this.clearSelection();
   },
@@ -150,10 +188,15 @@ export default defineComponent({
     ...mapActions(useSongStore, [
       "addContent",
       "addContentBetweenParts",
-      "mergeWithNext",
+      "convertPart",
+      "duplicateParts",
+      "joinLine",
+      "pasteLines",
       "removeContent",
       "removeParts",
       "setSong",
+      "shiftParts",
+      "splitPart",
     ]),
     ...mapActions(useUiStore, ["selectParts", "clearSelection"]),
 
@@ -168,10 +211,23 @@ export default defineComponent({
       };
     },
 
+    // ACIMA DA PRIMEIRA FICA O ARTISTA; ABAIXO DA ÚLTIMA NÃO HÁ NADA, E O
+    // CURSOR VAI PARA O FIM DELA
     focusPart(index: number, direction: Direction, column: number) {
+      if (index < 0) {
+        (this.$refs.header as InstanceType<typeof TabHeader>).focusArtist(
+          column
+        );
+        return;
+      }
+
       const target = this.song[index];
+      const last = this.song[this.song.length - 1];
 
       if (target) this.partRefs[target.id].focusAt({ direction, column });
+      else if (last) {
+        this.partRefs[last.id].focusAt({ direction: "up", column: LINE_END });
+      }
     },
 
     // SETAS PASSAM POR TODAS AS PARTES (TEXTO, VERSO E TAB), MANTENDO A COLUNA
@@ -188,16 +244,48 @@ export default defineComponent({
       });
     },
 
+    // CLICOU ABAIXO DA MÚSICA: ESCREVE NA ÚLTIMA LINHA, SE ELA ESTÁ EM BRANCO
     newContent() {
-      const lastIndex = this.song.length - 1;
-      const last = this.song[lastIndex];
+      const last = this.song[this.song.length - 1];
 
-      if (last && last.type == "textField" && last.info.text == "") {
-        this.removeContent(lastIndex);
+      if (last?.type == "textField" && !last.info.text) {
+        this.focusPart(this.song.length - 1, "down", 0);
         return;
       }
 
       this.addContent("textField");
+    },
+
+    // Enter NO ARTISTA: ESCREVE NA PRIMEIRA LINHA, SE ELA ESTÁ EM BRANCO
+    startWriting() {
+      const [first] = this.song;
+
+      if (first?.type == "textField" && !first.info.text) {
+        this.focusPart(0, "down", 0);
+        return;
+      }
+
+      this.addContentBetweenParts({ component: "textField", index: 0 });
+    },
+
+    // DEPOIS DE UMA EDIÇÃO: AS LINHAS NOVAS SÓ EXISTEM NA TELA NO nextTick
+    async placeCaret(caret: CaretTarget | null) {
+      if (!caret) return;
+
+      await nextTick();
+      this.partRefs[caret.id]?.focusAt({
+        direction: "down",
+        column: 0,
+        offset: caret.offset,
+      });
+    },
+
+    split(range: TextRange) {
+      this.placeCaret(this.splitPart(range));
+    },
+
+    pasteInto({ lines, ...range }: PasteLinesPayload) {
+      this.placeCaret(this.pasteLines(range, lines));
     },
 
     // LINHA VAZIA SAI E O CURSOR VAI PARA A VIZINHA. ENTRE DOIS TEXTOS, A
@@ -205,10 +293,12 @@ export default defineComponent({
     async join({ direction, index }: JoinPayload) {
       const part = this.song[index];
       const backward = direction == "backward";
-      const upper = backward ? index - 1 : index;
-      const neighbor = this.song[backward ? index - 1 : index + 1];
+      const neighborIndex = backward ? index - 1 : index + 1;
+      const neighbor = this.song[neighborIndex];
 
-      if (!partText(part)) {
+      if (!partText(part).trim() && (part.type == "verse" || !partText(part))) {
+        if (!backward && !neighbor) return;
+
         this.removeContent(index);
         await nextTick();
 
@@ -217,13 +307,35 @@ export default defineComponent({
         return;
       }
 
-      if (part.type != "textField" || neighbor?.type != "textField") return;
+      // ACORDES NÃO SE JUNTAM: Backspace NO COMEÇO OS TRANSFORMA EM TEXTO
+      if (part.type == "verse" && backward) {
+        this.convertPart(index);
+        this.placeCaret({ id: part.id, offset: 0 });
+        return;
+      }
 
-      const column = partText(this.song[upper]).length;
+      // Delete NO FIM: A LINHA EM BRANCO DE BAIXO SAI
+      if (!backward && neighbor?.type == "textField" && !neighbor.info.text) {
+        this.removeContent(neighborIndex);
+        return;
+      }
 
-      this.mergeWithNext(upper);
-      await nextTick();
-      this.focusPart(upper, direction == "backward" ? "up" : "down", column);
+      if (part.type != "textField") return;
+
+      const caret = this.joinLine(
+        backward ? index : nextLine(this.song, index)
+      );
+
+      if (caret) this.placeCaret(caret);
+      // TAB OU ACORDES NO CAMINHO: SELECIONA, E O PRÓXIMO Backspace APAGA
+      else if (neighbor) this.select(neighborIndex, neighborIndex);
+      else if (backward) this.focusPart(-1, "up", LINE_END);
+    },
+
+    selectLines({ direction, index }: SelectLinesPayload) {
+      const head = index + (direction == "up" ? -1 : 1);
+
+      this.select(index, Math.min(Math.max(head, 0), this.song.length - 1));
     },
 
     // --- SELEÇÃO DE BLOCOS ---
@@ -282,7 +394,46 @@ export default defineComponent({
       const index = this.head ?? 0;
 
       this.clearSelection();
-      this.focusPart(index, "down", LINE_END);
+      this.focusPart(index, "up", LINE_END);
+    },
+
+    // OS BLOCOS SELECIONADOS OU, SEM SELEÇÃO, A LINHA DO CURSOR
+    activeIds(target: HTMLElement): string[] {
+      if (this.selectedParts.length) return this.selectedParts;
+
+      const index = this.partIndexOf(target);
+
+      return index != null && target.isContentEditable
+        ? [this.song[index].id]
+        : [];
+    },
+
+    // MOVER A LINHA NA PÁGINA TIRA O FOCO DELA: O CURSOR VOLTA PARA ONDE ESTAVA
+    moveLines(ids: string[], step: -1 | 1) {
+      const offset = this.partRefs[ids[0]].caretOffset();
+
+      if (!this.shiftParts(ids, step)) return;
+
+      if (this.selectedParts.length) {
+        const first = this.song.findIndex((part) => ids.includes(part.id));
+
+        this.select(first, first + ids.length - 1);
+      } else {
+        this.placeCaret({ id: ids[0], offset: offset ?? 0 });
+      }
+    },
+
+    duplicateLines(ids: string[]) {
+      const offset = this.partRefs[ids[0]].caretOffset();
+      const copies = this.duplicateParts(ids);
+
+      if (this.selectedParts.length) {
+        const first = this.song.findIndex((part) => part.id == copies[0]);
+
+        this.select(first, first + copies.length - 1);
+      } else {
+        this.placeCaret({ id: copies[0], offset: offset ?? 0 });
+      }
     },
 
     // Ctrl+A: PRIMEIRO O NAVEGADOR SELECIONA O TEXTO DA LINHA; COM ELA TODA
@@ -300,6 +451,10 @@ export default defineComponent({
     handleSelectionKeys(event: KeyboardEvent) {
       if (this.overlayOpen || !this.song.length) return;
 
+      // A LINHA JÁ TRATOU: SEM ISTO, O Backspace QUE SELECIONA A VIZINHA A
+      // APAGARIA NA MESMA TECLA
+      if (event.defaultPrevented) return;
+
       const target = event.target as HTMLElement;
       const command = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
@@ -312,11 +467,30 @@ export default defineComponent({
         return;
       }
 
+      const active = command && !event.altKey ? this.activeIds(target) : [];
+
+      // Ctrl+D DUPLICA E Ctrl+Shift+↑/↓ MOVE
+      if (active.length && !event.shiftKey && key == "d") {
+        event.preventDefault();
+        this.duplicateLines(active);
+        return;
+      }
+
+      if (
+        active.length &&
+        event.shiftKey &&
+        ["arrowup", "arrowdown"].includes(key)
+      ) {
+        event.preventDefault();
+        this.moveLines(active, key == "arrowup" ? -1 : 1);
+        return;
+      }
+
       // Esc NUMA LINHA SELECIONA A LINHA (O SELETOR DO "/" ABERTO FECHA ANTES)
       if (event.key == "Escape" && !this.selectedParts.length) {
         const index = this.partIndexOf(target);
 
-        if (index == null || event.defaultPrevented) return;
+        if (index == null) return;
 
         event.preventDefault();
         this.select(index, index);
@@ -325,9 +499,9 @@ export default defineComponent({
 
       if (!this.selectedParts.length) return;
 
-      // SÓ O MODIFICADOR, OU Ctrl+C/Ctrl+X (TRATADOS NO copy/cut): MANTÉM
+      // SÓ O MODIFICADOR, OU Ctrl+C/Ctrl+X OU Ctrl+V (TRATADOS NO copy/cut/paste): MANTÉM
       if (["shift", "control", "meta", "alt"].includes(key)) return;
-      if (command && (key == "c" || key == "x")) return;
+      if (command && ["c", "x", "v"].includes(key)) return;
 
       if (event.key == "Delete" || event.key == "Backspace") {
         event.preventDefault();
@@ -368,6 +542,20 @@ export default defineComponent({
       );
 
       if (event.type == "cut") this.removeSelected();
+    },
+
+    // COLAR COM BLOCOS SELECIONADOS: ENTRA ABAIXO DELES
+    pasteBelow(event: ClipboardEvent) {
+      if (!this.selectedParts.length || this.overlayOpen) return;
+
+      const pasted = parsePaste(event.clipboardData?.getData("text") ?? "");
+      const last = Math.max(this.anchor ?? 0, this.head ?? 0);
+
+      if (!pasted.parts.length) return;
+
+      event.preventDefault();
+      this.clearSelection();
+      pasteSong({ pasted, index: last + 1 });
     },
 
     handleMouseDown(event: MouseEvent) {

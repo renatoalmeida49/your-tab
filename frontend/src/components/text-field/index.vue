@@ -1,24 +1,29 @@
 <template>
-  <div class="text-field">
-    <div
+  <!-- capture: COM O SELETOR ABERTO, AS TECLAS SÃO DELE ANTES DE SEREM DA LINHA -->
+  <div
+    class="text-field"
+    @keydown.capture="navigate"
+    @beforeinput.capture="choose"
+    @focusout="slash = null"
+  >
+    <LineInput
+      ref="line"
+      :id="`input-${partId}`"
       class="text-field__input"
-      ref="input"
-      :id="idInputTag"
-      spellcheck="false"
-      @keydown="change"
-      @input="sync"
-      @blur="validate"
-      @focus="changePlaceholder"
-      role="textbox"
-      contenteditable
-      :placeholder="placeholder && $t(placeholder)"
-    ></div>
+      type="textField"
+      v-bind="$attrs"
+      :partId="partId"
+      :songIndex="songIndex"
+      :text="info.text"
+      placeholder="components.textField.placeholder"
+      @update="update"
+    />
 
     <!-- mousedown.prevent: CLICAR NA OPÇÃO NÃO TIRA O FOCO DO CAMPO (O blur
          FECHARIA O SELETOR ANTES DO CLIQUE) -->
     <div
       class="text-field__select"
-      :class="{ show: showSelect }"
+      :class="{ show: slash != null }"
       role="listbox"
       data-pdf-hide
     >
@@ -26,14 +31,14 @@
         {{ $t("components.textField.insert") }}
       </p>
       <div
-        v-for="(option, index) in options"
+        v-for="(option, index) in matches"
         :key="option.type"
         class="text-field__option"
         :class="{ show: index === selectedOption }"
         role="option"
         :aria-selected="index === selectedOption"
         @mouseenter="selectedOption = index"
-        @mousedown.prevent="insertOption(index)"
+        @mousedown.prevent="insertOption(option.type)"
       >
         <span class="text-field__option-icon">
           <component :is="option.icon" :size="16" />
@@ -49,14 +54,12 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from "vue";
-import { mapActions, mapState } from "pinia";
+import { mapActions } from "pinia";
+import LineInput from "@/components/line-input/index.vue";
+import { partOptions, type PartOption } from "@/core/config/parts";
 import { useSongStore } from "@/stores/song";
-import { focusAt, getSelectionOffsets } from "@/core/caret";
-import { partOptions } from "@/core/config/parts";
-import { parsePaste } from "@/core/paste";
-import { pasteSong } from "@/stores/commands";
-import { partEmits, type Direction, type FocusTarget } from "@/types/editor";
-import type { TextInfo } from "@/types/song";
+import type { FocusablePart, FocusTarget } from "@/types/editor";
+import type { PartType, TextInfo } from "@/types/song";
 
 // PARTES QUE O "/" OFERECE PARA INSERIR
 const options = ["tab", "verse"].map((type) =>
@@ -66,7 +69,12 @@ const options = ["tab", "verse"].map((type) =>
 export default defineComponent({
   name: "TextField",
 
-  emits: partEmits,
+  components: {
+    LineInput,
+  },
+
+  // OS EVENTOS DO Home VÃO DIRETO PARA O LineInput
+  inheritAttrs: false,
 
   props: {
     partId: { type: String, required: true },
@@ -77,64 +85,17 @@ export default defineComponent({
 
   data() {
     return {
-      showSelect: false,
+      // POSIÇÃO DA "/" QUE ABRIU O SELETOR (null: FECHADO). O QUE VEM DEPOIS
+      // DELA, ATÉ O CURSOR, É A BUSCA
+      slash: null as number | null,
+      query: "",
       selectedOption: 0,
-      options,
-      placeholder: "",
     };
   },
 
-  mounted() {
-    this.input().innerText = this.info.text;
-
-    if (this.focusId == this.partId) this.input().focus();
-
-    this.input().addEventListener("paste", (event: ClipboardEvent) => {
-      event.preventDefault();
-      const paste = event.clipboardData?.getData("text") ?? "";
-      const pasted = parsePaste(paste);
-
-      // TEM TAB OU ACORDES: CADA BLOCO VIRA SUA PARTE. CAMPO VAZIO DÁ LUGAR
-      // À COLAGEM; COM TEXTO, ELA ENTRA LOGO ABAIXO
-      if (pasted.parts.some((part) => part.type != "textField")) {
-        pasteSong({
-          pasted,
-          index: this.songIndex + 1,
-          replaceId: this.info.text.trim() ? undefined : this.partId,
-        });
-        return;
-      }
-
-      const array = paste.split("\n");
-
-      array.map((line, index) => {
-        if (index == 0) {
-          this.input().innerText = line;
-          this.setText(line);
-          return;
-        }
-
-        this.addContentBetweenParts({
-          component: "textField",
-          content: line,
-          index: this.songIndex + index,
-        });
-      });
-    });
-  },
-
-  // CONTENTEDITABLE NÃO É REATIVO: ATUALIZA QUANDO O STORE MUDA POR FORA
-  watch: {
-    "info.text"(text: string) {
-      if (text != this.input().innerText) this.input().innerText = text;
-    },
-  },
-
   computed: {
-    ...mapState(useSongStore, ["focusId"]),
-
-    idInputTag() {
-      return `input-${this.partId}`;
+    matches(): PartOption[] {
+      return this.optionsFor(this.query);
     },
   },
 
@@ -145,137 +106,111 @@ export default defineComponent({
       "updatePart",
     ]),
 
-    input(): HTMLElement {
-      return this.$refs.input as HTMLElement;
+    line(): FocusablePart {
+      return this.$refs.line as FocusablePart;
     },
 
-    setText(text: string) {
+    focusAt(target: FocusTarget) {
+      this.line().focusAt(target);
+    },
+
+    caretOffset(): number | null {
+      return this.line().caretOffset();
+    },
+
+    optionsFor(query: string): PartOption[] {
+      return options.filter((option) =>
+        option.keywords.some((word) => word.startsWith(query.toLowerCase()))
+      );
+    },
+
+    update(text: string) {
+      const grew = text.length == this.info.text.length + 1;
+
       this.updatePart({ id: this.partId, info: { text } });
+      this.search(text, this.caretOffset() ?? text.length, grew);
     },
 
-    sync() {
-      if (!this.input()) return;
+    // A "/" ABRE O SELETOR NO COMEÇO OU DEPOIS DE UM ESPAÇO: "C/G" E "e/ou" SÃO
+    // TEXTO. ELE FECHA QUANDO A BUSCA NÃO ACHA NADA OU A "/" É APAGADA
+    search(text: string, caret: number, typed: boolean) {
+      if (this.slash == null) {
+        const opens = typed && /(^|\s)\/$/.test(text.slice(0, caret));
 
-      this.setText(this.input().innerText.replace(/\n$/, ""));
-    },
+        if (!opens) return;
 
-    focusAt({ column }: FocusTarget) {
-      const length = this.input().innerText.length;
-
-      focusAt(this.input(), Math.min(column, length));
-    },
-
-    change(event: KeyboardEvent) {
-      // MOSTRAR SELECT PARA ADICIONAR PARTE
-      if (event.key == "/") {
-        this.showSelect = true;
-        this.selectedOption = 0;
-
-        event.preventDefault();
+        this.slash = caret - 1;
       }
 
-      // ESC FECHA O SELECT
-      if (event.key == "Escape" && this.showSelect) {
-        this.showSelect = false;
+      const query = text.slice(this.slash + 1, caret);
 
-        event.preventDefault();
-      }
-
-      // NAVEGA NO SELECT OU MOVE O CURSOR PRA CIMA/BAIXO
-      if (event.key == "ArrowUp") {
-        if (this.showSelect) {
-          this.moveSelection(-1);
-        } else {
-          this.moveCursor("up");
-        }
-
-        event.preventDefault();
-      }
-
-      if (event.key == "ArrowDown") {
-        if (this.showSelect) {
-          this.moveSelection(1);
-        } else {
-          this.moveCursor("down");
-        }
-
-        event.preventDefault();
-      }
-
-      // ADICIONA NOVO TEXT FIELD
-      if (event.key == "Enter") {
-        if (!this.showSelect) {
-          this.$emit("newTextField", { index: this.songIndex });
-        } else {
-          this.insertOption(this.selectedOption);
-        }
-
-        event.preventDefault();
-      }
-
-      // BACKSPACE NO COMEÇO OU DELETE NO FIM: JUNTA COM A LINHA VIZINHA
-      if (event.key == "Backspace" || event.key == "Delete") {
-        this.checkJoin(event);
-      }
-    },
-
-    // CAMPO VAZIO DÁ LUGAR À PARTE ESCOLHIDA. COM TEXTO, O VERSO (ACORDES)
-    // ENTRA ACIMA DA LETRA; A TAB, ABAIXO
-    insertOption(index: number) {
-      const partToAdd = this.options[index].type;
-
-      this.showSelect = false;
-
-      if (!this.info.text.trim()) {
-        this.replacePart({ id: this.partId, component: partToAdd });
+      if (
+        text[this.slash] != "/" ||
+        caret <= this.slash ||
+        !this.optionsFor(query).length
+      ) {
+        this.slash = null;
         return;
       }
 
+      this.query = query;
+      this.selectedOption = 0;
+    },
+
+    navigate(event: KeyboardEvent) {
+      if (this.slash == null || event.isComposing) return;
+
+      if (event.key == "Escape") this.slash = null;
+      else if (event.key == "ArrowUp") this.moveSelection(-1);
+      else if (event.key == "ArrowDown") this.moveSelection(1);
+      else {
+        // SAIU DA BUSCA PELO TECLADO
+        if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+          this.slash = null;
+        }
+
+        return;
+      }
+
+      event.preventDefault();
+      // O Esc PRECISA CHEGAR AO Home JÁ TRATADO: SÓ A LINHA NÃO O VÊ
+      if (event.key != "Escape") event.stopPropagation();
+    },
+
+    choose(event: InputEvent) {
+      if (this.slash == null || event.inputType != "insertParagraph") return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      this.insertOption(this.matches[this.selectedOption].type);
+    },
+
+    // A "/busca" SAI DO TEXTO. CAMPO VAZIO DÁ LUGAR À PARTE ESCOLHIDA. COM
+    // TEXTO, O VERSO (ACORDES) ENTRA ACIMA DA LETRA; A TAB, ABAIXO
+    insertOption(component: PartType) {
+      const start = this.slash ?? 0;
+      const before = this.info.text.slice(0, start);
+      const after = this.info.text.slice(start + 1 + this.query.length);
+      const text = after ? before + after : before.trimEnd();
+
+      this.slash = null;
+
+      if (!text.trim()) {
+        this.replacePart({ id: this.partId, component });
+        return;
+      }
+
+      this.updatePart({ id: this.partId, info: { text } });
       this.addContentBetweenParts({
-        component: partToAdd,
-        index: partToAdd == "verse" ? this.songIndex : this.songIndex + 1,
+        component,
+        index: component == "verse" ? this.songIndex : this.songIndex + 1,
       });
     },
 
     moveSelection(step: number) {
-      const total = this.options.length;
+      const total = this.matches.length;
 
       this.selectedOption = (this.selectedOption + step + total) % total;
-    },
-
-    moveCursor(direction: Direction) {
-      const offsets = getSelectionOffsets(this.input());
-
-      this.$emit("moveCursor", {
-        direction,
-        index: this.songIndex,
-        column: offsets ? offsets.start : 0,
-      });
-    },
-
-    checkJoin(event: KeyboardEvent) {
-      const offsets = getSelectionOffsets(this.input());
-      const backward = event.key == "Backspace";
-
-      if (this.showSelect || !offsets || offsets.start != offsets.end) return;
-      if (offsets.start != (backward ? 0 : this.info.text.length)) return;
-
-      this.$emit("join", {
-        direction: backward ? "backward" : "forward",
-        index: this.songIndex,
-      });
-
-      event.preventDefault();
-    },
-
-    changePlaceholder() {
-      this.placeholder = "components.textField.placeholder";
-    },
-
-    validate() {
-      this.placeholder = "";
-      this.showSelect = false;
-      this.sync();
     },
   },
 });
@@ -286,30 +221,7 @@ export default defineComponent({
   width: 100%;
 
   &__input {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    height: auto;
-    padding: 3px;
     min-height: 30px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    white-space: pre-wrap;
-    font-family: var(--font-mono);
-    font-size: var(--text-mono);
-    // SEM LIGADURAS: "|-" E "--" PRECISAM APARECER COMO DIGITADOS
-    font-variant-ligatures: none;
-
-    // SÓ A COR MUDA NO FOCO: UMA BORDA NOVA EMPURRARIA O TEXTO 1px
-    &:focus {
-      outline: none;
-      border-color: var(--color-border);
-    }
-
-    &[placeholder]:empty:before {
-      content: attr(placeholder);
-      color: var(--color-text-subtle);
-    }
   }
 
   &__select {

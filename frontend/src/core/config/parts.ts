@@ -8,6 +8,8 @@ export interface PartOption {
   label: string;
   hint: string;
   icon: Component;
+  // O QUE A BUSCA DO "/" ACEITA, NOS DOIS IDIOMAS
+  keywords: string[];
 }
 
 // AS PARTES QUE O USUÁRIO PODE INSERIR, NA ORDEM EM QUE APARECEM NOS MENUS.
@@ -18,17 +20,20 @@ export const partOptions: PartOption[] = [
     label: "components.menu.text",
     hint: "components.emptyState.textHint",
     icon: markRaw(Type),
+    keywords: ["texto", "text", "letra", "lyrics"],
   },
   {
     type: "verse",
     label: "components.menu.verse",
     hint: "components.emptyState.verseHint",
     icon: markRaw(Music),
+    keywords: ["verso", "verse", "acordes", "chords"],
   },
   {
     type: "tab",
     label: "components.menu.tab",
     hint: "components.emptyState.tabHint",
     icon: markRaw(Guitar),
+    keywords: ["tab", "tablatura", "tablature"],
   },
 ];
