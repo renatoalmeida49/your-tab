@@ -34,8 +34,23 @@ export interface InstrumentState {
   tone: string;
 }
 
+// UMA ABA DO EDITOR
+export interface SongVersion extends InstrumentState {
+  id: string;
+  // VAZIO: A ABA MOSTRA O INSTRUMENTO
+  name: string;
+  parts: Part[];
+}
+
+// SEM O CONTEÚDO: O QUE AS LISTAS PRECISAM
+export type VersionSummary = Pick<
+  SongVersion,
+  "id" | "name" | "instrument" | "tone"
+>;
+
 // FORMATO DO localStorage (MANTIDO DESDE A VERSÃO EM VUEX PARA NÃO PERDER
-// MÚSICAS JÁ SALVAS)
+// MÚSICAS JÁ SALVAS). songStructure E instrument SÃO A VERSÃO ABERTA; O QUE
+// ESTÁ EM versions COM O id DELA NÃO VALE (VER songToCipher)
 export interface SavedSong {
   songStructure: {
     title: string;
@@ -43,4 +58,6 @@ export interface SavedSong {
     songStructure: Part[];
   };
   instrument: InstrumentState;
+  versionId?: string;
+  versions?: SongVersion[];
 }

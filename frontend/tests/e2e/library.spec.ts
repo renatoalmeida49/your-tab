@@ -64,9 +64,13 @@ test.describe("logado", () => {
     expect(api.writes[0]).toMatchObject({
       method: "POST",
       path: "/ciphers",
-      body: { title: "Minha Música", instrument: "guitar", tone: "C" },
+      body: {
+        title: "Minha Música",
+        versions: [
+          { instrument: "guitar", tone: "C", parts: [{ type: "verse" }] },
+        ],
+      },
     });
-    expect((api.writes[0].body as typeof SONG).parts[0].type).toBe("verse");
 
     await typeTitle(page, " 2");
     await expect(save).toHaveText("Salvar");

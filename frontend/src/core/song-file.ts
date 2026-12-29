@@ -2,11 +2,13 @@
 // ACERVO LOCAL PARA O DE PRODUÇÃO). MESMO FORMATO QUE A API GUARDA
 
 import type { CipherFields } from "@/types/library";
-import type { Instrument, Part } from "@/types/song";
+import type { Instrument, Part, SongVersion } from "@/types/song";
 import { pdfFileName } from "./pdf";
+import { FIRST_VERSION, MAX_VERSION_NAME, MAX_VERSIONS } from "./versions";
 
 const APP = "tab-builder";
-const VERSION = 1;
+// 1: UMA VERSÃO POR MÚSICA, COM OS CAMPOS DIRETO NELA. 2: versions
+const VERSION = 2;
 
 // OS MESMOS LIMITES DA API (backend/src/ciphers/schema.ts): O QUE O ARQUIVO
 // ACEITA, O "SALVAR" TAMBÉM ACEITA
@@ -15,6 +17,7 @@ const MAX_TONE = 10;
 const MAX_LABEL = 4;
 const MAX_STRINGS = 12;
 const MAX_PARTS = 1000;
+const MAX_ID = 64;
 const INSTRUMENTS: Instrument[] = ["guitar", "bass", "ukulele"];
 
 export interface SongFile {
@@ -24,12 +27,20 @@ export interface SongFile {
   songs: CipherFields[];
   // VEIO DE UMA PLAYLIST: AO IMPORTAR, ELA É RECRIADA COM ESTE NOME
   playlist?: string;
+  // A VERSÃO QUE A PLAYLIST TOCA DE CADA MÚSICA DE songs, PELA POSIÇÃO
+  playlistVersions?: number[];
+}
+
+export interface FilePlaylist {
+  name: string;
+  versions: number[];
 }
 
 // O QUE SE LÊ DE UM ARQUIVO
 export interface SongFileContent {
   songs: CipherFields[];
   playlist?: string;
+  playlistVersions?: number[];
 }
 
 // reason É O FIM DA CHAVE DO i18n: components.songFile.errors.<reason>
@@ -44,14 +55,17 @@ export class SongFileError extends Error {
 export function songFile(
   songs: CipherFields[],
   now = new Date(),
-  playlist?: string
+  playlist?: FilePlaylist
 ): string {
   const file: SongFile = {
     app: APP,
     version: VERSION,
     exportedAt: now.toISOString(),
     songs,
-    ...(playlist && { playlist }),
+    ...(playlist && {
+      playlist: playlist.name,
+      playlistVersions: playlist.versions,
+    }),
   };
 
   return JSON.stringify(file, null, 2);
@@ -112,10 +126,14 @@ function part(value: unknown): Part {
   throw new SongFileError("invalid");
 }
 
-function song(value: unknown): CipherFields {
+function version(value: unknown): SongVersion {
   if (!isObject(value)) throw new SongFileError("invalid");
 
-  const { instrument, tuning, parts } = value;
+  const { id, instrument, tuning, parts } = value;
+
+  if (typeof id != "string" || !id || id.length > MAX_ID) {
+    throw new SongFileError("invalid");
+  }
 
   if (!INSTRUMENTS.includes(instrument as Instrument)) {
     throw new SongFileError("invalid");
@@ -132,13 +150,52 @@ function song(value: unknown): CipherFields {
   }
 
   return {
-    title: text(value.title, MAX_TEXT),
-    artist: text(value.artist, MAX_TEXT),
+    id,
+    name: text(value.name, MAX_VERSION_NAME),
     instrument: instrument as Instrument,
     tuning: tuning as string[],
     tone: text(value.tone, MAX_TONE),
     parts: parts.map(part),
   };
+}
+
+function song(value: unknown): CipherFields {
+  if (!isObject(value)) throw new SongFileError("invalid");
+
+  // FORMATO 1: A PRÓPRIA MÚSICA É A ÚNICA VERSÃO
+  const list = value.versions ?? [{ ...value, id: FIRST_VERSION, name: "" }];
+
+  if (!Array.isArray(list) || !list.length || list.length > MAX_VERSIONS) {
+    throw new SongFileError("invalid");
+  }
+
+  const versions = list.map(version);
+
+  if (new Set(versions.map(({ id }) => id)).size != versions.length) {
+    throw new SongFileError("invalid");
+  }
+
+  return {
+    title: text(value.title, MAX_TEXT),
+    artist: text(value.artist, MAX_TEXT),
+    versions,
+  };
+}
+
+// UMA POSIÇÃO VÁLIDA POR MÚSICA. AUSENTE: A PRIMEIRA VERSÃO DE TODAS
+function choices(value: unknown, songs: CipherFields[]): number[] {
+  if (value === undefined) return songs.map(() => 0);
+
+  const valid =
+    Array.isArray(value) &&
+    value.length == songs.length &&
+    value.every(
+      (item, index) => Number.isInteger(item) && songs[index].versions[item]
+    );
+
+  if (!valid) throw new SongFileError("invalid");
+
+  return value;
 }
 
 // CONFERE TUDO ANTES DE USAR: O ARQUIVO PODE TER SIDO EDITADO À MÃO
@@ -162,7 +219,13 @@ export function parseSongFileContent(content: string): SongFileContent {
   const songs = file.songs.map(song);
   const playlist = text(file.playlist, MAX_TEXT);
 
-  return playlist ? { songs, playlist } : { songs };
+  return playlist
+    ? {
+        songs,
+        playlist,
+        playlistVersions: choices(file.playlistVersions, songs),
+      }
+    : { songs };
 }
 
 export function parseSongFile(content: string): CipherFields[] {
@@ -177,13 +240,9 @@ function partContent(part: Part): string {
   ]);
 }
 
-// MESMA MÚSICA, CARACTERE POR CARACTERE: IMPORTAR UM ARQUIVO COM ELA REUSA A
-// CIFRA QUE JÁ ESTÁ NO ACERVO EM VEZ DE CRIAR UMA CÓPIA. QUALQUER DIFERENÇA
-// (EX: EDITADA DEPOIS DE EXPORTAR) CONTA COMO OUTRA MÚSICA: NADA SE PERDE
-export function sameSong(a: CipherFields, b: CipherFields): boolean {
+function sameVersion(a: SongVersion, b: SongVersion): boolean {
   return (
-    a.title.trim() == b.title.trim() &&
-    a.artist.trim() == b.artist.trim() &&
+    a.name.trim() == b.name.trim() &&
     a.instrument == b.instrument &&
     a.tone.trim() == b.tone.trim() &&
     a.tuning.length == b.tuning.length &&
@@ -191,6 +250,20 @@ export function sameSong(a: CipherFields, b: CipherFields): boolean {
     a.parts.length == b.parts.length &&
     a.parts.every(
       (part, index) => partContent(part) == partContent(b.parts[index])
+    )
+  );
+}
+
+// MESMA MÚSICA, CARACTERE POR CARACTERE: IMPORTAR UM ARQUIVO COM ELA REUSA A
+// CIFRA QUE JÁ ESTÁ NO ACERVO EM VEZ DE CRIAR UMA CÓPIA. QUALQUER DIFERENÇA
+// (EX: EDITADA DEPOIS DE EXPORTAR, OU COM MAIS UMA VERSÃO) CONTA COMO OUTRA MÚSICA: NADA SE PERDE
+export function sameSong(a: CipherFields, b: CipherFields): boolean {
+  return (
+    a.title.trim() == b.title.trim() &&
+    a.artist.trim() == b.artist.trim() &&
+    a.versions.length == b.versions.length &&
+    a.versions.every((version, index) =>
+      sameVersion(version, b.versions[index])
     )
   );
 }

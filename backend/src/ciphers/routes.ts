@@ -2,22 +2,17 @@ import type { FastifyPluginAsync } from "fastify";
 import { ObjectId } from "mongodb";
 import type { CipherDoc, Collections } from "../db.js";
 import { parseId } from "../ids.js";
+import { LEGACY_FIELDS, toCipher, toCipherSummary } from "./doc.js";
 import { cipherOrderSchema, cipherSchema } from "./schema.js";
 
 interface Options {
   db: Collections;
 }
 
-type IdParams = { Params: { id: string } };
+// AS VERSÕES DA MÚSICA VÃO JUNTAS: PODE PASSAR DO 1 MB PADRÃO DO FASTIFY
+const BODY_LIMIT = 4 * 1024 * 1024;
 
-function toCipher({
-  _id,
-  userId: _userId,
-  position: _position,
-  ...fields
-}: CipherDoc) {
-  return { id: _id.toHexString(), ...fields };
-}
+type IdParams = { Params: { id: string } };
 
 export const cipherRoutes: FastifyPluginAsync<Options> = async (
   app,
@@ -52,24 +47,18 @@ export const cipherRoutes: FastifyPluginAsync<Options> = async (
     await ensurePositions(request.userId);
 
     const ciphers = await db.ciphers
-      .find({ userId: request.userId }, { projection: { parts: 0, tuning: 0 } })
+      .find(
+        { userId: request.userId },
+        { projection: { parts: 0, "versions.parts": 0 } }
+      )
       .sort({ position: 1, updatedAt: -1 })
       .toArray();
 
-    return ciphers.map(
-      ({ _id, title, artist, instrument, tone, updatedAt }) => ({
-        id: _id.toHexString(),
-        title,
-        artist,
-        instrument,
-        tone,
-        updatedAt,
-      })
-    );
+    return ciphers.map(toCipherSummary);
   });
 
   // A CIFRA NOVA ENTRA NO TOPO DO ACERVO
-  app.post("/", async (request, reply) => {
+  app.post("/", { bodyLimit: BODY_LIMIT }, async (request, reply) => {
     const fields = cipherSchema.parse(request.body);
 
     await ensurePositions(request.userId);
@@ -131,21 +120,29 @@ export const cipherRoutes: FastifyPluginAsync<Options> = async (
     return toCipher(cipher);
   });
 
-  app.put<IdParams>("/:id", async (request, reply) => {
-    const id = parseId(request.params.id);
-    const fields = cipherSchema.parse(request.body);
-    const cipher =
-      id &&
-      (await db.ciphers.findOneAndUpdate(
-        { _id: id, userId: request.userId },
-        { $set: { ...fields, updatedAt: new Date() } },
-        { returnDocument: "after" }
-      ));
+  app.put<IdParams>(
+    "/:id",
+    { bodyLimit: BODY_LIMIT },
+    async (request, reply) => {
+      const id = parseId(request.params.id);
+      const fields = cipherSchema.parse(request.body);
+      const cipher =
+        id &&
+        (await db.ciphers.findOneAndUpdate(
+          { _id: id, userId: request.userId },
+          {
+            $set: { ...fields, updatedAt: new Date() },
+            $unset: LEGACY_FIELDS,
+          },
+          { returnDocument: "after" }
+        ));
 
-    if (!cipher) return reply.code(404).send({ error: "Cifra não encontrada" });
+      if (!cipher)
+        return reply.code(404).send({ error: "Cifra não encontrada" });
 
-    return toCipher(cipher);
-  });
+      return toCipher(cipher);
+    }
+  );
 
   app.delete<IdParams>("/:id", async (request, reply) => {
     const id = parseId(request.params.id);

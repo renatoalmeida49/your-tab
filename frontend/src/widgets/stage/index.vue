@@ -54,6 +54,23 @@
           {{ $t("components.tabHeader.tuning") }}:
           <strong>{{ view.tuning.join(" ") }}</strong>
         </p>
+        <!-- A MESMA MÚSICA PARA OUTRO INSTRUMENTO, SEM SAIR DO PALCO -->
+        <div
+          v-if="versions.length > 1"
+          class="stage__versions"
+          role="group"
+          :aria-label="$t('components.versions.title')"
+        >
+          <button
+            v-for="option in versions"
+            :key="option.id"
+            class="stage__version"
+            :aria-pressed="option.current"
+            @click="switchVersion(option.id)"
+          >
+            {{ option.label }}
+          </button>
+        </div>
       </header>
 
       <article ref="song" class="stage__song">
@@ -330,6 +347,7 @@ import {
 } from "lucide-vue-next";
 import { transposeChord, transposeText } from "@/core/chords";
 import { transposeTab, wrapTab } from "@/core/tab";
+import { versionLabels } from "@/core/versions";
 import { useAuthStore } from "@/stores/auth";
 import { useInstrumentStore } from "@/stores/instrument";
 import { useLibraryStore } from "@/stores/library";
@@ -431,6 +449,8 @@ export default defineComponent({
       editorTitle: "title",
       editorArtist: "artist",
       editorParts: "parts",
+      editorVersionId: "versionId",
+      editorVersions: "currentVersions",
     }),
     ...mapState(useInstrumentStore, {
       editorTone: "tone",
@@ -441,6 +461,7 @@ export default defineComponent({
       "songs",
       "index",
       "song",
+      "version",
       "shift",
       "loading",
       "hasPrevious",
@@ -449,9 +470,9 @@ export default defineComponent({
 
     // A MÚSICA NA TELA: A DA PLAYLIST (NO TOM DO PALCO) OU A DO EDITOR
     view(): SongView {
-      const song = this.song;
+      const { song, version } = this;
 
-      if (!this.playlist || !song) {
+      if (!this.playlist || !song || !version) {
         return {
           title: this.editorTitle,
           artist: this.editorArtist,
@@ -466,12 +487,25 @@ export default defineComponent({
       return {
         title: song.title,
         artist: song.artist,
-        tone: shift ? transposeChord(song.tone.trim(), shift) : song.tone,
-        tuning: song.tuning,
+        tone: shift ? transposeChord(version.tone.trim(), shift) : version.tone,
+        tuning: version.tuning,
         parts: shift
-          ? song.parts.map((part) => transposePart(part, shift))
-          : song.parts,
+          ? version.parts.map((part) => transposePart(part, shift))
+          : version.parts,
       };
+    },
+
+    versions(): { id: string; label: string; current: boolean }[] {
+      const playing = this.playlist && this.song;
+      const versions = playing ? playing.versions : this.editorVersions;
+      const current = playing ? this.version?.id : this.editorVersionId;
+      const labels = versionLabels(versions, (key) => this.$t(key));
+
+      return versions.map(({ id }, index) => ({
+        id,
+        label: labels[index],
+        current: id == current,
+      }));
     },
 
     shiftLabel(): string {
@@ -542,6 +576,7 @@ export default defineComponent({
       "previous",
       "go",
       "playPlaylist",
+      "switchVersion",
     ]),
 
     wrapTab,
@@ -816,6 +851,30 @@ export default defineComponent({
       strong {
         color: var(--color-accent);
       }
+    }
+  }
+
+  &__versions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+
+  &__version {
+    min-height: 36px;
+    padding: 0 var(--space-3);
+    background: none;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &[aria-pressed="true"] {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
     }
   }
 

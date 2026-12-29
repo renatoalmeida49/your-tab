@@ -1,27 +1,27 @@
 import { defineStore } from "pinia";
 
 import { transposeChord, transposeText } from "@/core/chords";
+import { createId } from "@/core/ids";
 import { createTab, notesLostByRetune, retune, transposeTab } from "@/core/tab";
 import type {
   Part,
   PartType,
+  SongVersion,
   TabInfo,
   TextInfo,
   VerseInfo,
 } from "@/types/song";
+import {
+  FIRST_VERSION,
+  firstVersion,
+  MAX_VERSIONS,
+  pickVersion,
+} from "@/core/versions";
 import { useHistoryStore } from "./history";
 import { useInstrumentStore } from "./instrument";
 
 export type SongField = "title" | "artist";
 export type PartInfoUpdate = Partial<TabInfo & VerseInfo & TextInfo>;
-
-let lastId = 0;
-
-function createId(): string {
-  lastId++;
-
-  return `${Date.now().toString(36)}${lastId}`;
-}
 
 function cleanTab(text: string): string {
   return text.replace(/^\n+|\n+$/g, "");
@@ -44,11 +44,29 @@ function createPart(type: PartType, content = ""): Part {
   }
 }
 
+// FORA DAS AÇÕES: DENTRO DE OUTRA AÇÃO, O HISTÓRICO CONTARIA COMO UMA TROCA DE
+// ABA À PARTE
+function openVersion(versions: SongVersion[], target: SongVersion): void {
+  const { instrument, tuning, tone } = target;
+
+  useSongStore().$patch({
+    versions,
+    versionId: target.id,
+    parts: target.parts,
+    focusId: null,
+  });
+  useInstrumentStore().$patch({ instrument, tuning, tone });
+}
+
 export const useSongStore = defineStore("song", {
   state: () => ({
     title: "",
     artist: "",
     parts: [] as Part[],
+    // AS ABAS DA MÚSICA, EM ORDEM. A ABERTA (versionId) FICA EM parts E NO
+    // STORE DO INSTRUMENTO; A CÓPIA DELA AQUI ESTÁ DESATUALIZADA
+    versionId: FIRST_VERSION as string,
+    versions: [firstVersion()] as SongVersion[],
     // CAMPO DE TEXTO QUE ACABOU DE SER CRIADO E DEVE RECEBER O FOCO
     focusId: null as string | null,
   }),
@@ -61,6 +79,17 @@ export const useSongStore = defineStore("song", {
           part.type == "tab" &&
           notesLostByRetune(cleanTab(part.info.text), tuning)
       ),
+
+    // AS ABAS COM O CONTEÚDO ATUAL DE CADA UMA
+    currentVersions(state): SongVersion[] {
+      const { instrument, tuning, tone } = useInstrumentStore();
+
+      return state.versions.map((version) =>
+        version.id == state.versionId
+          ? { ...version, instrument, tuning, tone, parts: state.parts }
+          : version
+      );
+    },
   },
 
   actions: {
@@ -209,11 +238,62 @@ export const useSongStore = defineStore("song", {
       instrument.newTone(transposeChord(instrument.tone.trim(), semitones));
     },
 
+    // GUARDA A ABA ABERTA E TRAZ OUTRA PARA O EDITOR
+    switchVersion(id: string) {
+      const target = this.versions.find((version) => version.id == id);
+
+      if (target && id != this.versionId) {
+        openVersion(this.currentVersions, target);
+      }
+    },
+
+    // CÓPIA DA ABA ABERTA, NO FIM. PARTES COM id NOVO: SÃO OUTRAS PARTES
+    addVersion() {
+      if (this.versions.length >= MAX_VERSIONS) return;
+
+      const versions = this.currentVersions;
+      const current = pickVersion(versions, this.versionId);
+      const copy: SongVersion = {
+        ...current,
+        id: createId(),
+        name: "",
+        tuning: [...current.tuning],
+        parts: current.parts.map(
+          (part) =>
+            ({ ...part, id: createId(), info: { ...part.info } }) as Part
+        ),
+      };
+
+      openVersion([...versions, copy], copy);
+    },
+
+    renameVersion(payload: { id: string; name: string }) {
+      const version = this.versions.find((item) => item.id == payload.id);
+
+      if (version) version.name = payload.name.trim();
+    },
+
+    // A ÚLTIMA NÃO SAI: UMA MÚSICA SEMPRE TEM UMA VERSÃO
+    removeVersion(id: string) {
+      const index = this.versions.findIndex((version) => version.id == id);
+      const versions = this.currentVersions.filter((item) => item.id != id);
+
+      if (index < 0 || !versions.length) return;
+
+      if (id == this.versionId) {
+        openVersion(versions, versions[Math.max(0, index - 1)]);
+      } else {
+        this.versions = versions;
+      }
+    },
+
     newSong() {
       this.parts = [];
       this.title = "";
       this.artist = "";
       this.focusId = null;
+      this.versionId = FIRST_VERSION;
+      this.versions = [firstVersion()];
       useInstrumentStore().newTone("C");
     },
   },

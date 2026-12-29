@@ -35,15 +35,25 @@ export class FakeApi {
     return this;
   }
 
+  // COMO A API: CIFRA SEM versions (FORMATO ANTIGO) É LIDA COMO UMA VERSÃO SÓ
   addCipher(fields: Record<string, unknown>): Doc {
-    const doc = this.create(fields);
+    const { title, artist, versions, ...version } = fields;
+    const doc = this.create({
+      title,
+      artist,
+      versions: versions ?? [{ id: "v1", name: "", ...version }],
+    });
 
     this.ciphers.unshift(doc);
     return doc;
   }
 
-  addPlaylist(name: string, cipherIds: string[]): Doc {
-    const doc = this.create({ name, cipherIds });
+  addPlaylist(
+    name: string,
+    cipherIds: string[],
+    versions: Record<string, string> = {}
+  ): Doc {
+    const doc = this.create({ name, cipherIds, versions });
 
     this.playlists.unshift(doc);
     return doc;
@@ -76,6 +86,7 @@ export class FakeApi {
       type: share.type,
       name: playlist?.name ?? ciphers[0].title,
       cipherIds,
+      versions: playlist?.versions ?? {},
       ciphers,
     };
   }
@@ -176,13 +187,28 @@ export class FakeApi {
       return json(
         200,
         collection == "ciphers"
-          ? // eslint-disable-next-line @typescript-eslint/no-unused-vars
-            list.map(({ parts, tuning, ...summary }) => summary)
+          ? list.map((doc) => ({
+              ...doc,
+              versions: (doc.versions as Record<string, unknown>[]).map(
+                ({ id, name, instrument, tone }) => ({
+                  id,
+                  name,
+                  instrument,
+                  tone,
+                })
+              ),
+            }))
           : list
       );
     }
     if (!id && method == "POST") {
-      const doc = this.create(body);
+      if (collection == "ciphers" && !body.versions) {
+        return json(400, { error: "Dados inválidos" });
+      }
+
+      const doc = this.create(
+        collection == "playlists" ? { versions: {}, ...body } : body
+      );
 
       list.unshift(doc);
       return json(201, doc);

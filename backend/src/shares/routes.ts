@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { ObjectId } from "mongodb";
-import type { CipherDoc, Collections, ShareDoc } from "../db.js";
+import { toCipher } from "../ciphers/doc.js";
+import type { Collections, ShareDoc } from "../db.js";
+import { playlistVersions } from "../playlists/doc.js";
 import { shareSchema } from "./schema.js";
 
 interface Options {
@@ -12,21 +14,6 @@ type TokenParams = { Params: { token: string } };
 
 function toShare({ token, type, targetId }: ShareDoc) {
   return { token, type, targetId: targetId.toHexString() };
-}
-
-// CAMPO A CAMPO: O QUE NÃO ESTÁ AQUI (EX: userId) NUNCA VAI PARA O VISITANTE
-function toSharedCipher(cipher: CipherDoc) {
-  return {
-    id: cipher._id.toHexString(),
-    title: cipher.title,
-    artist: cipher.artist,
-    instrument: cipher.instrument,
-    tuning: cipher.tuning,
-    tone: cipher.tone,
-    parts: cipher.parts,
-    createdAt: cipher.createdAt,
-    updatedAt: cipher.updatedAt,
-  };
 }
 
 // OS LINKS DO USUÁRIO (EXIGE SESSÃO)
@@ -107,7 +94,8 @@ export const sharedRoutes: FastifyPluginAsync<Options> = async (
         type,
         name: cipher.title,
         cipherIds: [targetId.toHexString()],
-        ciphers: [toSharedCipher(cipher)],
+        versions: {},
+        ciphers: [toCipher(cipher)],
       };
     }
 
@@ -123,7 +111,8 @@ export const sharedRoutes: FastifyPluginAsync<Options> = async (
       type,
       name: playlist.name,
       cipherIds: playlist.cipherIds.map((id) => id.toHexString()),
-      ciphers: ciphers.map(toSharedCipher),
+      versions: playlistVersions(playlist),
+      ciphers: ciphers.map(toCipher),
     };
   });
 };

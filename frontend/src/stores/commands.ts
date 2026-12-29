@@ -8,12 +8,13 @@ import {
   type SongFileContent,
 } from "@/core/song-file";
 import { hasNotes, retune } from "@/core/tab";
+import { pickVersion } from "@/core/versions";
 import { useAuthStore } from "./auth";
 import { useConfirmStore } from "./confirm";
 import { useHistoryStore } from "./history";
 import { useInstrumentStore } from "./instrument";
-import { cipherToSong, songToCipher, useLibraryStore } from "./library";
-import { applySong, pickSong } from "./snapshot";
+import { cipherToSong, useLibraryStore } from "./library";
+import { applySong, pickSong, songToCipher } from "./snapshot";
 import { useSongStore } from "./song";
 import { useUiStore } from "./ui";
 
@@ -52,6 +53,33 @@ export async function confirmLogout(): Promise<void> {
   });
 
   if (confirmed) await useAuthStore().logout();
+}
+
+// PLAYLIST QUE USA A VERSÃO EXCLUÍDA PASSA PARA A PRIMEIRA: AVISA QUAIS SÃO
+export async function confirmRemoveVersion(id: string): Promise<void> {
+  const library = useLibraryStore();
+  const song = useSongStore();
+  const { cipherId } = library;
+
+  if (cipherId) await library.loadPlaylists();
+
+  const playlists = library.playlists.filter(
+    ({ cipherIds, versions }) =>
+      !!cipherId &&
+      cipherIds.includes(cipherId) &&
+      pickVersion(song.versions, versions[cipherId]).id == id
+  );
+
+  const confirmed = await useConfirmStore().ask({
+    message: playlists.length
+      ? "components.versions.removeInUseConfirm"
+      : "components.versions.removeConfirm",
+    params: { playlists: playlists.map(({ name }) => name).join(", ") },
+    confirmLabel: "components.versions.remove",
+    danger: true,
+  });
+
+  if (confirmed) song.removeVersion(id);
 }
 
 // TAB COLADA COM OUTRA AFINAÇÃO: MÚSICA SEM NOTAS EM TAB ADOTA A AFINAÇÃO

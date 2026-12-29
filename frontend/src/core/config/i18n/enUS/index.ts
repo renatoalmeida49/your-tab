@@ -165,6 +165,19 @@ export const locale: MessageSchema = {
         generic: "Something went wrong. Please try again.",
       },
     },
+    versions: {
+      title: "Song versions",
+      add: "New version",
+      addHint:
+        "Creates a copy of this version for another instrument, key or arrangement",
+      choose: "Version",
+      options: "Version options",
+      rename: "Rename version",
+      remove: "Delete version",
+      removeConfirm: "Delete this version of the song? The others stay.",
+      removeInUseConfirm:
+        "Delete this version of the song? It is used in: {playlists}. After you save, those playlists will play the first version.",
+    },
     share: {
       title: { playlist: "Share playlist", cipher: "Share song" },
       hint: "Anyone with the link can view and play, no account needed. The link always shows the current version saved in your library.",

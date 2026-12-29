@@ -23,6 +23,11 @@ const SONG = {
 
 const OTHER = { ...SONG, title: "Proud Mary", artist: "Creedence", tone: "D" };
 
+// A MÚSICA NO FORMATO 2 DO ARQUIVO
+function exported({ title, artist, ...version }: typeof SONG) {
+  return { title, artist, versions: [{ id: "v1", name: "", ...version }] };
+}
+
 function fileOf(...songs: object[]): string {
   return JSON.stringify({
     app: "tab-builder",
@@ -87,12 +92,16 @@ test.describe("arquivo de música no editor", () => {
     expect(download.suggestedFilename()).toBe("Minha Música.json");
 
     const file = await contentOf(download);
-    expect(file).toMatchObject({ app: "tab-builder", version: 1 });
+    expect(file).toMatchObject({ app: "tab-builder", version: 2 });
     expect(file.songs).toHaveLength(1);
     expect(file.songs[0]).toMatchObject({
       title: "Minha Música",
-      instrument: "guitar",
-      parts: [{ type: "textField", info: { text: "primeira linha" } }],
+      versions: [
+        {
+          instrument: "guitar",
+          parts: [{ type: "textField", info: { text: "primeira linha" } }],
+        },
+      ],
     });
   });
 
@@ -120,7 +129,8 @@ test.describe("arquivo de música no editor", () => {
     await runCommand(page, "Baixar arquivo da música");
     const file = await contentOf(await downloading);
 
-    expect(file.songs).toEqual([SONG]);
+    // LIDO NO FORMATO 1, BAIXADO NO 2
+    expect(file.songs).toEqual([exported(SONG)]);
   });
 
   test("com música não salva no editor, pergunta antes de abrir", async ({
@@ -189,7 +199,9 @@ test.describe("arquivo de músicas no acervo", () => {
       /^tab-builder-\d{4}-\d{2}-\d{2}\.json$/
     );
     const file = await contentOf(download);
-    expect(file.songs).toEqual(expect.arrayContaining([SONG, OTHER]));
+    expect(file.songs).toEqual(
+      expect.arrayContaining([SONG, OTHER].map(exported))
+    );
     expect(file.songs).toHaveLength(2);
   });
 
@@ -224,7 +236,9 @@ test.describe("arquivo de músicas no acervo", () => {
     expect(download.suggestedFilename()).toMatch(
       /^tab-builder-\d{4}-\d{2}-\d{2}\.json$/
     );
-    expect((await contentOf(download)).songs).toEqual([THIRD, SONG]);
+    expect((await contentOf(download)).songs).toEqual(
+      [THIRD, SONG].map(exported)
+    );
     // BAIXOU: SAI DA SELEÇÃO
     await expect(page.locator(".library__select")).toBeVisible();
     await expect(checks).toHaveCount(0);
@@ -363,7 +377,7 @@ test.describe("arquivo de músicas no acervo", () => {
     const file = await contentOf(download);
     expect(file.playlist).toBe("Luau");
     // A REPETIDA SAI UMA VEZ SÓ
-    expect(file.songs).toEqual([OTHER, SONG]);
+    expect(file.songs).toEqual([OTHER, SONG].map(exported));
   });
 
   test("playlist vazia não tem o que baixar", async ({ page, api }) => {

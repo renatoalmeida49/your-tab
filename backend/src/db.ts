@@ -1,5 +1,5 @@
 import { MongoClient, type Collection, type Db, type ObjectId } from "mongodb";
-import type { CipherFields } from "./ciphers/schema.js";
+import type { VersionFields } from "./ciphers/schema.js";
 import type { ShareType } from "./shares/schema.js";
 
 export interface UserDoc {
@@ -12,9 +12,14 @@ export interface UserDoc {
   updatedAt: Date;
 }
 
-export interface CipherDoc extends CipherFields {
+// ANTES DAS VERSÕES, OS CAMPOS DE UMA SÓ FICAVAM DIRETO NA CIFRA. CONTINUA
+// ASSIM NO BANCO ATÉ ELA SER SALVA DE NOVO (LEIA COM versionsOf)
+export interface CipherDoc extends Partial<Omit<VersionFields, "id" | "name">> {
   _id: ObjectId;
   userId: ObjectId;
+  title: string;
+  artist: string;
+  versions?: VersionFields[];
   // ORDEM DO ACERVO (MENOR PRIMEIRO). CIFRA ANTIGA PODE NÃO TER: GANHA AO
   // LISTAR (VER ensurePositions)
   position?: number;
@@ -28,6 +33,9 @@ export interface PlaylistDoc {
   name: string;
   // ORDEM DA LISTA = ORDEM DO REPERTÓRIO
   cipherIds: ObjectId[];
+  // id DA CIFRA -> id DA VERSÃO. SEM ENTRADA (OU VERSÃO QUE NÃO EXISTE MAIS):
+  // A PRIMEIRA DA CIFRA
+  versions?: Record<string, string>;
   createdAt: Date;
   updatedAt: Date;
 }

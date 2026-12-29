@@ -48,7 +48,7 @@
       </div>
 
       <ol class="shared__songs">
-        <li v-for="(song, index) in songs" :key="index">
+        <li v-for="({ song, tone, detail }, index) in rows" :key="index">
           <button
             class="shared__song"
             :title="$t('components.library.playFrom')"
@@ -59,9 +59,9 @@
               <strong>
                 {{ song.title || $t("components.library.untitled") }}
               </strong>
-              <span v-if="song.artist">{{ song.artist }}</span>
+              <span v-if="detail">{{ detail }}</span>
             </span>
-            <span class="shared__tone">{{ song.tone }}</span>
+            <span class="shared__tone">{{ tone }}</span>
           </button>
         </li>
       </ol>
@@ -74,6 +74,7 @@ import { defineComponent } from "vue";
 import { mapActions, mapState } from "pinia";
 import { Check, LibraryBig, Play } from "lucide-vue-next";
 import { api, ApiError } from "@/core/api";
+import { versionIndex, versionLabels } from "@/core/versions";
 import { useAuthStore } from "@/stores/auth";
 import { fieldsOf, useLibraryStore } from "@/stores/library";
 import { useStageStore } from "@/stores/stage";
@@ -119,6 +120,22 @@ export default defineComponent({
         .filter((cipher) => cipher !== undefined);
     },
 
+    // CADA MÚSICA NA VERSÃO DA PLAYLIST: "Tom Jobim · Baixo"
+    rows(): { song: Cipher; tone: string; detail: string }[] {
+      return this.songs.map((song) => {
+        const index = this.choiceOf(song);
+        const labels = versionLabels(song.versions, (key) => this.$t(key));
+
+        return {
+          song,
+          tone: song.versions[index].tone,
+          detail: [song.artist, labels.length > 1 && labels[index]]
+            .filter(Boolean)
+            .join(" · "),
+        };
+      });
+    },
+
     name(): string {
       return this.content?.name || this.$t("components.library.untitled");
     },
@@ -161,9 +178,18 @@ export default defineComponent({
       }
     },
 
+    // POSIÇÃO DA VERSÃO ESCOLHIDA POR QUEM COMPARTILHOU
+    choiceOf(song: Cipher): number {
+      return versionIndex(song.versions, this.content?.versions[song.id]);
+    },
+
     play(start: number) {
       useStageStore().playSongs(
-        { id: String(this.$route.params.token), name: this.name },
+        {
+          id: String(this.$route.params.token),
+          name: this.name,
+          versions: this.content?.versions ?? {},
+        },
         this.songs,
         start
       );
@@ -184,6 +210,8 @@ export default defineComponent({
 
       if (this.saving || !this.content) return;
 
+      const songs = [...new Set(this.songs)];
+
       this.saving = true;
 
       try {
@@ -193,9 +221,10 @@ export default defineComponent({
 
         this.copied = await library.importSongs([
           {
-            songs: [...new Set(this.songs)].map(fieldsOf),
+            songs: songs.map(fieldsOf),
             ...(this.content.type == "playlist" && {
               playlist: this.content.name,
+              playlistVersions: songs.map(this.choiceOf),
             }),
           },
         ]);

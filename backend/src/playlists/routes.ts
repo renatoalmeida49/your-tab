@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { ObjectId } from "mongodb";
 import type { Collections, PlaylistDoc } from "../db.js";
 import { parseId } from "../ids.js";
+import { playlistVersions } from "./doc.js";
 import { playlistSchema } from "./schema.js";
 
 interface Options {
@@ -10,16 +11,14 @@ interface Options {
 
 type IdParams = { Params: { id: string } };
 
-function toPlaylist({
-  _id,
-  userId: _userId,
-  cipherIds,
-  ...fields
-}: PlaylistDoc) {
+function toPlaylist(playlist: PlaylistDoc) {
   return {
-    id: _id.toHexString(),
-    ...fields,
-    cipherIds: cipherIds.map((id) => id.toHexString()),
+    id: playlist._id.toHexString(),
+    name: playlist.name,
+    cipherIds: playlist.cipherIds.map((id) => id.toHexString()),
+    versions: playlistVersions(playlist),
+    createdAt: playlist.createdAt,
+    updatedAt: playlist.updatedAt,
   };
 }
 
@@ -51,7 +50,7 @@ export const playlistRoutes: FastifyPluginAsync<Options> = async (
   });
 
   app.post("/", async (request, reply) => {
-    const { name, cipherIds } = playlistSchema.parse(request.body);
+    const { name, cipherIds, versions } = playlistSchema.parse(request.body);
     const ids = await ownCiphers(request.userId, cipherIds);
 
     if (!ids) return reply.code(400).send({ error: "Cifra não encontrada" });
@@ -61,6 +60,7 @@ export const playlistRoutes: FastifyPluginAsync<Options> = async (
       userId: request.userId,
       name,
       cipherIds: ids,
+      ...(versions && { versions }),
       createdAt: now,
       updatedAt: now,
     };
@@ -83,7 +83,7 @@ export const playlistRoutes: FastifyPluginAsync<Options> = async (
 
   app.put<IdParams>("/:id", async (request, reply) => {
     const id = parseId(request.params.id);
-    const { name, cipherIds } = playlistSchema.parse(request.body);
+    const { name, cipherIds, versions } = playlistSchema.parse(request.body);
     const ids = await ownCiphers(request.userId, cipherIds);
 
     if (!ids) return reply.code(400).send({ error: "Cifra não encontrada" });
@@ -92,7 +92,14 @@ export const playlistRoutes: FastifyPluginAsync<Options> = async (
       id &&
       (await db.playlists.findOneAndUpdate(
         { _id: id, userId: request.userId },
-        { $set: { name, cipherIds: ids, updatedAt: new Date() } },
+        {
+          $set: {
+            name,
+            cipherIds: ids,
+            ...(versions && { versions }),
+            updatedAt: new Date(),
+          },
+        },
         { returnDocument: "after" }
       ));
 

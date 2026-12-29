@@ -47,7 +47,9 @@ async function request<T>(method: Method, path: string, body?: unknown) {
   return data as T;
 }
 
-type PlaylistFields = Pick<Playlist, "name" | "cipherIds">;
+// SEM versions, A API MANTÉM AS ESCOLHAS QUE JÁ TINHA
+export type PlaylistFields = Pick<Playlist, "name" | "cipherIds"> &
+  Partial<Pick<Playlist, "versions">>;
 
 export const api = {
   config: () => request<{ googleClientId: string }>("GET", "/auth/config"),
