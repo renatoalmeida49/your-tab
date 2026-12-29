@@ -104,15 +104,20 @@ A cifra é salva **no mesmo formato que o editor do frontend usa** (`frontend/sr
 * `userId` (ObjectId, dono)
 * `title` (String - ex: "Garota de Ipanema")
 * `artist` (String - ex: "Tom Jobim")
-* `instrument` (String - `guitar`, `bass` ou `ukulele`)
-* `tuning` (Array de Strings - afinação, uma nota por corda - ex: `["E","B","G","D","A","E"]`)
-* `tone` (String - ex: "C")
-* `parts` (Array - as partes da música, em ordem). Cada parte tem `id`, `type` e `info`:
-  * `tab` → `info: { text }` (uma linha por corda)
-  * `verse` → `info: { chords }`
-  * `textField` → `info: { text }`
+* `versions` (Array, de 1 a 10 - as versões da música, em ordem; ex: baixo e violão). Cada versão tem:
+  * `id` (String, único na cifra)
+  * `name` (String, opcional - vazio, o app mostra o instrumento)
+  * `instrument` (String - `guitar`, `bass` ou `ukulele`)
+  * `tuning` (Array de Strings - afinação, uma nota por corda - ex: `["E","B","G","D","A","E"]`)
+  * `tone` (String - ex: "C")
+  * `parts` (Array - as partes da música, em ordem). Cada parte tem `id`, `type` e `info`:
+    * `tab` → `info: { text }` (uma linha por corda)
+    * `verse` → `info: { chords }`
+    * `textField` → `info: { text }`
 * `createdAt` (Date)
 * `updatedAt` (Date)
+
+Cifras criadas antes das versões têm `instrument`, `tuning`, `tone` e `parts` direto no documento. A API as lê como uma única versão de id `v1` (`backend/src/ciphers/doc.ts`) e as converte quando são salvas. Na escrita, só o formato novo é aceito.
 
 Índice: `{ userId, updatedAt }`.
 
@@ -122,6 +127,7 @@ A cifra é salva **no mesmo formato que o editor do frontend usa** (`frontend/sr
 * `userId` (ObjectId, dono)
 * `name` (String - ex: "Repertório Luau")
 * `cipherIds` (Array de ObjectIds - lista ordenada com as cifras do acervo; a mesma cifra pode aparecer mais de uma vez)
+* `versions` (Objeto, opcional - id da cifra → id da versão que a playlist toca; sem entrada, ou se a versão não existe mais, vale a primeira)
 * `createdAt` (Date)
 * `updatedAt` (Date)
 
@@ -158,6 +164,7 @@ O Client ID do Google fica só no `.env` da API; o frontend o obtém em `GET /ap
 
 * **Acervo:** criação, edição, listagem e exclusão de cifras. A listagem traz só o resumo (título, artista, instrumento, tom, data de atualização); o conteúdo completo vem ao abrir a cifra.
 * **Playlists:** criação de listas ordenadas com cifras do acervo. Só é possível incluir cifras do próprio usuário.
+* **Versões:** a mesma música pode ter várias versões, mostradas em abas no editor. Uma versão nova começa em branco. Só título e artista são comuns. Cada playlist guarda qual versão toca; no palco e no link dá para trocar sem alterar a playlist.
 * **Exclusão de cifra:** a cifra é removida também de todas as playlists em que aparecia.
 * **Exclusão de playlist:** as cifras continuam no acervo.
 * **Compartilhamento:** o dono gera um link para uma playlist ou cifra. Quem tem o link vê e toca a versão atual, sem conta e só para leitura; quem tem conta pode salvar uma cópia independente. Desativar o link, ou excluir o item, derruba o acesso; compartilhar de novo gera outro link.
@@ -180,9 +187,9 @@ Todas as rotas de `/api/ciphers`, `/api/playlists` e `/api/shares` exigem sessã
 | `PUT` | `/api/ciphers/:id` | Substitui a cifra | `200`, `400`, `404` |
 | `DELETE` | `/api/ciphers/:id` | Apaga a cifra (e tira das playlists) | `204`, `404` |
 | `GET` | `/api/playlists` | Lista as playlists | `200` |
-| `POST` | `/api/playlists` | Cria playlist (`{ name, cipherIds }`) | `201`, `400` |
+| `POST` | `/api/playlists` | Cria playlist (`{ name, cipherIds, versions? }`) | `201`, `400` |
 | `GET` | `/api/playlists/:id` | Playlist | `200`, `404` |
-| `PUT` | `/api/playlists/:id` | Substitui nome e ordem das cifras | `200`, `400`, `404` |
+| `PUT` | `/api/playlists/:id` | Substitui nome, ordem e versões das cifras (sem `versions`, mantém as escolhas) | `200`, `400`, `404` |
 | `DELETE` | `/api/playlists/:id` | Apaga a playlist | `204`, `404` |
 | `GET` | `/api/shares` | Links ativos do usuário | `200` |
 | `POST` | `/api/shares` | Cria o link, ou devolve o existente (`{ type, targetId }`) | `200`, `400`, `404` |

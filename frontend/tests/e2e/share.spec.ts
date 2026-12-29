@@ -169,7 +169,11 @@ test.describe("quem recebe o link", () => {
       {
         method: "POST",
         path: "/playlists",
-        body: { name: "Show", cipherIds: [first.id, second.id] },
+        body: {
+          name: "Show",
+          cipherIds: [first.id, second.id],
+          versions: {},
+        },
       },
     ]);
   });

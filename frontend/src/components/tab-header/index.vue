@@ -19,6 +19,8 @@
       :placeholder="$t('components.tabHeader.artistName')"
     ></span>
 
+    <VersionTabs @added="showModalTuning = true" />
+
     <div class="tab-header__meta">
       <div class="chip tab-header__key">
         <span class="chip__label">{{ $t("components.tabHeader.tone") }}</span>
@@ -81,6 +83,7 @@ import { defineComponent } from "vue";
 import { mapActions, mapState } from "pinia";
 import { useInstrumentStore } from "@/stores/instrument";
 import { useSongStore, type SongField } from "@/stores/song";
+import VersionTabs from "@/components/version-tabs/index.vue";
 import Tuning from "@/components/tuning/index.vue";
 import { Minus, Pencil, Plus } from "lucide-vue-next";
 
@@ -94,6 +97,7 @@ export default defineComponent({
     Pencil,
     Plus,
     Tuning,
+    VersionTabs,
   },
 
   data() {

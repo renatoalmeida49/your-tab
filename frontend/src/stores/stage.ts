@@ -1,7 +1,9 @@
 import { defineStore } from "pinia";
 
 import { api, ApiError } from "@/core/api";
+import { pickVersion } from "@/core/versions";
 import type { Cipher, Playlist } from "@/types/library";
+import type { SongVersion } from "@/types/song";
 import { reportApiError } from "./library";
 import { useSongStore } from "./song";
 import { useUiStore } from "./ui";
@@ -9,6 +11,10 @@ import { useUiStore } from "./ui";
 // ÚLTIMO PEDIDO DE PLAYLIST: ESCOLHER OUTRA ENQUANTO A PRIMEIRA CARREGA NÃO
 // DEIXA A RESPOSTA ANTIGA SOBRESCREVER A NOVA
 let playRequest = 0;
+
+function shiftKey(index: number, versionId = ""): string {
+  return `${index}:${versionId}`;
+}
 
 // O QUE O MODO PALCO ESTÁ TOCANDO. SEM PLAYLIST, MOSTRA A MÚSICA DO EDITOR
 // (E O TOM MUDA NO EDITOR). COM PLAYLIST, AS CIFRAS JÁ VÊM TODAS BAIXADAS
@@ -19,14 +25,24 @@ export const useStageStore = defineStore("stage", {
     playlist: null as Pick<Playlist, "id" | "name"> | null,
     songs: [] as Cipher[],
     index: 0,
-    // SEMITONS DE CADA MÚSICA DA PLAYLIST, SÓ NESTA SESSÃO DO PALCO
-    shifts: [] as number[],
+    // A VERSÃO QUE ESTÁ SENDO TOCADA DE CADA MÚSICA. COMEÇA NA ESCOLHIDA NA
+    // PLAYLIST; TROCAR NO PALCO NÃO MUDA A PLAYLIST
+    versionIds: [] as string[],
+    // SEMITONS DE CADA MÚSICA E VERSÃO, SÓ NESTA SESSÃO DO PALCO
+    shifts: {} as Record<string, number>,
     loading: false,
   }),
 
   getters: {
     song: (state): Cipher | null => state.songs[state.index] ?? null,
-    shift: (state): number => state.shifts[state.index] ?? 0,
+    version(state): SongVersion | null {
+      return this.song
+        ? pickVersion(this.song.versions, state.versionIds[state.index])
+        : null;
+    },
+    shift(state): number {
+      return state.shifts[shiftKey(state.index, this.version?.id)] ?? 0;
+    },
     hasPrevious: (state): boolean => !!state.playlist && state.index > 0,
     hasNext: (state): boolean =>
       !!state.playlist && state.index < state.songs.length - 1,
@@ -81,13 +97,16 @@ export const useStageStore = defineStore("stage", {
 
     // MÚSICAS JÁ BAIXADAS (PLAYLIST DO ACERVO OU LINK COMPARTILHADO)
     playSongs(
-      { id, name }: Pick<Playlist, "id" | "name">,
+      { id, name, versions }: Pick<Playlist, "id" | "name" | "versions">,
       songs: Cipher[],
       start = 0
     ) {
       this.playlist = { id, name };
       this.songs = songs;
-      this.shifts = songs.map(() => 0);
+      this.versionIds = songs.map(
+        (song) => pickVersion(song.versions, versions[song.id]).id
+      );
+      this.shifts = {};
       this.index = Math.min(start, songs.length - 1);
       useUiStore().setStageOpen(true);
     },
@@ -112,7 +131,14 @@ export const useStageStore = defineStore("stage", {
         return;
       }
 
-      this.shifts[this.index] = this.shift + semitones;
+      this.shifts[shiftKey(this.index, this.version?.id)] =
+        this.shift + semitones;
+    },
+
+    // SEM PLAYLIST, TROCA A ABA DO EDITOR
+    switchVersion(id: string) {
+      if (this.playlist) this.versionIds[this.index] = id;
+      else useSongStore().switchVersion(id);
     },
 
     // VOLTA A MOSTRAR A MÚSICA DO EDITOR (AO FECHAR O PALCO)

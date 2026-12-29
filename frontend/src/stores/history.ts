@@ -47,6 +47,14 @@ export const useHistoryStore = defineStore("history", {
 
       const next = serializeSong();
 
+      // TROCAR DE ABA NÃO É UM PASSO, MAS O PRÓXIMO PARTE DELA: DESFAZER VOLTA
+      // PARA A ABA ONDE A EDIÇÃO FOI FEITA
+      if (action == "song/switchVersion") {
+        current = next;
+        typing = { key: null, time: 0 };
+        return;
+      }
+
       if (next == current) return;
 
       const { id, field } = (payload ?? {}) as { id?: string; field?: string };

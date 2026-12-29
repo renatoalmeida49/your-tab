@@ -10,7 +10,7 @@
         <AlertDialogDescription class="confirm__message">
           {{
             request.count == null
-              ? $t(request.message)
+              ? $t(request.message, request.params ?? {})
               : $t(request.message, request.count)
           }}
         </AlertDialogDescription>

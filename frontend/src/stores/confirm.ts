@@ -8,6 +8,8 @@ export interface ConfirmRequest {
   cancelLabel?: string;
   // QUANTIDADE PARA A MENSAGEM NO PLURAL ("{n} cifras")
   count?: number;
+  // VALORES DA MENSAGEM (EX: { playlists: "Show" })
+  params?: Record<string, unknown>;
   danger?: boolean;
 }
 

@@ -164,6 +164,20 @@ export const locale = {
         generic: "Algo deu errado. Tente novamente.",
       },
     },
+    versions: {
+      title: "Versões da música",
+      add: "Nova versão",
+      addHint:
+        "Cria uma versão em branco para outro instrumento, tom ou arranjo",
+      choose: "Versão",
+      options: "Opções da versão",
+      rename: "Renomear versão",
+      remove: "Excluir versão",
+      removeConfirm:
+        "Excluir esta versão da música? As outras versões continuam.",
+      removeInUseConfirm:
+        "Excluir esta versão da música? Ela é usada em: {playlists}. Depois de salvar, essas playlists passam a tocar a primeira versão.",
+    },
     share: {
       title: {
         playlist: "Compartilhar playlist",

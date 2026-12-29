@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 
-import { api, ApiError } from "@/core/api";
+import { api, ApiError, type PlaylistFields } from "@/core/api";
 import { downloadText } from "@/core/files";
 import {
   sameSong,
@@ -8,17 +8,24 @@ import {
   songFileName,
   type SongFileContent,
 } from "@/core/song-file";
+import { pickVersion, versionIndex } from "@/core/versions";
 import type {
   Cipher,
   CipherFields,
   CipherSummary,
   Playlist,
+  VersionChoices,
 } from "@/types/library";
 import type { SavedSong } from "@/types/song";
 import { useAuthStore } from "./auth";
 import { useConfirmStore } from "./confirm";
 import { useHistoryStore } from "./history";
-import { applySong, serializeSong } from "./snapshot";
+import {
+  applySong,
+  pickSong,
+  serializeContent,
+  songToCipher,
+} from "./snapshot";
 import { useShareStore } from "./share";
 import { useSongStore } from "./song";
 import { useUiStore } from "./ui";
@@ -42,7 +49,18 @@ function loadLink(): Link {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
 
-    if (typeof saved?.cipherId == "string") return saved;
+    if (typeof saved?.cipherId == "string") {
+      const { cipherId, savedSnapshot } = saved;
+      const snapshot = JSON.parse(savedSnapshot ?? "null");
+
+      // SALVO ANTES DAS VERSÕES: CONVERTE, SENÃO A MÚSICA APARECERIA ALTERADA
+      return {
+        cipherId,
+        savedSnapshot: snapshot?.songStructure
+          ? serializeContent(snapshot)
+          : savedSnapshot,
+      };
+    }
   } catch {
     // IGNORA DADO CORROMPIDO
   }
@@ -59,42 +77,44 @@ function saveLink(link: Link): void {
   }
 }
 
-export function songToCipher(song: SavedSong): CipherFields {
-  return {
-    title: song.songStructure.title,
-    artist: song.songStructure.artist,
-    instrument: song.instrument.instrument,
-    tuning: song.instrument.tuning,
-    tone: song.instrument.tone,
-    parts: song.songStructure.songStructure,
-  };
-}
+// versionId: A ABA QUE ABRE (PADRÃO: A PRIMEIRA)
+export function cipherToSong(
+  cipher: CipherFields,
+  versionId?: string
+): SavedSong {
+  const { id, instrument, tuning, tone, parts } = pickVersion(
+    cipher.versions,
+    versionId
+  );
 
-export function cipherToSong(cipher: CipherFields): SavedSong {
   return {
     songStructure: {
       title: cipher.title,
       artist: cipher.artist,
-      songStructure: cipher.parts,
+      songStructure: parts,
     },
-    instrument: {
-      instrument: cipher.instrument,
-      tuning: cipher.tuning,
-      tone: cipher.tone,
-    },
+    instrument: { instrument, tuning, tone },
+    versionId: id,
+    versions: cipher.versions,
   };
 }
 
 export function fieldsOf(cipher: Cipher): CipherFields {
-  const { title, artist, instrument, tuning, tone, parts } = cipher;
+  const { title, artist, versions } = cipher;
 
-  return { title, artist, instrument, tuning, tone, parts };
+  return { title, artist, versions };
 }
 
 function summary(cipher: Cipher): CipherSummary {
-  const { id, title, artist, instrument, tone, updatedAt } = cipher;
+  const { id, title, artist, updatedAt } = cipher;
+  const versions = cipher.versions.map(({ id, name, instrument, tone }) => ({
+    id,
+    name,
+    instrument,
+    tone,
+  }));
 
-  return { id, title, artist, instrument, tone, updatedAt };
+  return { id, title, artist, versions, updatedAt };
 }
 
 // MOSTRA O ERRO NO RODAPÉ. 401: A SESSÃO ACABOU, PEDE LOGIN DE NOVO
@@ -128,7 +148,7 @@ export const useLibraryStore = defineStore("library", {
   getters: {
     // LÊ OS STORES DA MÚSICA: RECALCULA A CADA ALTERAÇÃO
     dirty(state): boolean {
-      return state.savedSnapshot != serializeSong();
+      return state.savedSnapshot != serializeContent();
     },
   },
 
@@ -162,8 +182,8 @@ export const useLibraryStore = defineStore("library", {
 
       if (this.saving) return;
 
-      const snapshot = serializeSong();
-      const fields = songToCipher(JSON.parse(snapshot));
+      const fields = songToCipher(pickSong());
+      const snapshot = JSON.stringify(fields);
 
       this.saving = true;
 
@@ -227,8 +247,18 @@ export const useLibraryStore = defineStore("library", {
     },
 
     // DEVOLVE SE ABRIU. ALTERAÇÕES NÃO SALVAS NO EDITOR: PERGUNTA ANTES
-    async open(id: string): Promise<boolean> {
+    // versionId: A ABA QUE ABRE. SE A CIFRA JÁ ESTÁ NO EDITOR, SÓ TROCA DE ABA
+    async open(id: string, versionId?: string): Promise<boolean> {
       const song = useSongStore();
+
+      if (
+        id == this.cipherId &&
+        song.versions.some((version) => version.id == versionId)
+      ) {
+        song.switchVersion(versionId!);
+        return true;
+      }
+
       const empty = !song.parts.length && !song.title && !song.artist;
 
       if (id == this.cipherId && !this.dirty) return true;
@@ -244,9 +274,9 @@ export const useLibraryStore = defineStore("library", {
       }
 
       try {
-        applySong(cipherToSong(await api.getCipher(id)));
+        applySong(cipherToSong(await api.getCipher(id), versionId));
         useHistoryStore().reset();
-        this.link(id, serializeSong());
+        this.link(id, serializeContent());
 
         return true;
       } catch (error) {
@@ -373,7 +403,7 @@ export const useLibraryStore = defineStore("library", {
     // AS CIFRAS NUM ARQUIVO SÓ, NA ORDEM DE ids (A LISTA NÃO TRAZ AS PARTES:
     // BUSCA CADA UMA). playlist: O ARQUIVO RECRIA A PLAYLIST AO IMPORTAR.
     // true SE BAIXOU
-    async exportCiphers(ids: string[], playlist?: string): Promise<boolean> {
+    async exportCiphers(ids: string[], playlist?: Playlist): Promise<boolean> {
       if (this.transferring || !ids.length) return false;
 
       this.transferring = true;
@@ -384,8 +414,17 @@ export const useLibraryStore = defineStore("library", {
         const now = new Date();
 
         downloadText(
-          songFile(songs, now, playlist),
-          songFileName(songs, now, playlist)
+          songFile(
+            songs,
+            now,
+            playlist && {
+              name: playlist.name,
+              versions: ciphers.map(({ id, versions }) =>
+                versionIndex(versions, playlist.versions[id])
+              ),
+            }
+          ),
+          songFileName(songs, now, playlist?.name)
         );
 
         return true;
@@ -405,15 +444,12 @@ export const useLibraryStore = defineStore("library", {
 
     // A MESMA CIFRA SÓ UMA VEZ, MESMO EM PLAYLIST ANTIGA COM REPETIDAS
     exportPlaylist(playlist: Playlist) {
-      return this.exportCiphers(
-        [...new Set(playlist.cipherIds)],
-        playlist.name
-      );
+      return this.exportCiphers([...new Set(playlist.cipherIds)], playlist);
     },
 
     // id DA CIFRA DO ACERVO COM EXATAMENTE O MESMO CONTEÚDO DE song, OU null.
     // A LISTA NÃO TRAZ AS PARTES: SÓ BUSCA AS CANDIDATAS (MESMO TÍTULO,
-    // ARTISTA, INSTRUMENTO E TOM). known GUARDA AS JÁ BUSCADAS
+    // ARTISTA, INSTRUMENTOS E TONS). known GUARDA AS JÁ BUSCADAS
     async findSameCipher(
       song: CipherFields,
       known: Map<string, CipherFields>
@@ -422,8 +458,14 @@ export const useLibraryStore = defineStore("library", {
         (cipher) =>
           cipher.title.trim() == song.title.trim() &&
           cipher.artist.trim() == song.artist.trim() &&
-          cipher.instrument == song.instrument &&
-          cipher.tone.trim() == song.tone.trim()
+          cipher.versions.length == song.versions.length &&
+          cipher.versions.every(({ instrument, tone }, index) => {
+            const other = song.versions[index];
+
+            return (
+              instrument == other.instrument && tone.trim() == other.tone.trim()
+            );
+          })
       );
 
       for (const candidate of candidates) {
@@ -464,13 +506,22 @@ export const useLibraryStore = defineStore("library", {
 
         for (const content of contents) {
           const ids: string[] = [];
+          const versions: VersionChoices = {};
+          // PELA POSIÇÃO: NA CIFRA REAPROVEITADA AS VERSÕES TÊM OUTROS ids
+          const choose = (id: string, index: number) => {
+            const choice = content.playlistVersions?.[index];
+            const version = known.get(id)?.versions[choice ?? 0];
 
-          for (const song of content.songs) {
+            ids.push(id);
+            if (choice && version) versions[id] = version.id;
+          };
+
+          for (const [index, song] of content.songs.entries()) {
             const same = await this.findSameCipher(song, known);
 
             if (same) {
               reused++;
-              ids.push(same);
+              choose(same, index);
               continue;
             }
 
@@ -479,13 +530,14 @@ export const useLibraryStore = defineStore("library", {
             this.ciphers = [summary(cipher), ...this.ciphers];
             // OUTRO ARQUIVO COM A MESMA MÚSICA REUSA A QUE ACABOU DE ENTRAR
             known.set(cipher.id, fieldsOf(cipher));
-            ids.push(cipher.id);
+            choose(cipher.id, index);
           }
 
           if (content.playlist) {
             const playlist = await api.createPlaylist({
               name: content.playlist,
               cipherIds: ids,
+              versions,
             });
 
             this.playlists.unshift(playlist);
@@ -536,10 +588,7 @@ export const useLibraryStore = defineStore("library", {
 
     // NOME E ORDEM DAS CIFRAS. A LISTA SÓ MUDA NA TELA DEPOIS DA API ACEITAR
     // true SE SALVOU
-    async updatePlaylist(
-      id: string,
-      fields: Pick<Playlist, "name" | "cipherIds">
-    ): Promise<boolean> {
+    async updatePlaylist(id: string, fields: PlaylistFields): Promise<boolean> {
       const request = (playlistRequests[id] ?? 0) + 1;
 
       playlistRequests[id] = request;
@@ -560,13 +609,21 @@ export const useLibraryStore = defineStore("library", {
       }
     },
 
-    // A MESMA CIFRA NÃO REPETE NA PLAYLIST
-    async addToPlaylist(playlist: Playlist, cipherId: string) {
+    // A MESMA CIFRA NÃO REPETE NA PLAYLIST. versionId: SÓ PARA CIFRA COM MAIS
+    // DE UMA VERSÃO
+    async addToPlaylist(
+      playlist: Playlist,
+      cipherId: string,
+      versionId?: string
+    ) {
       if (playlist.cipherIds.includes(cipherId)) return;
 
       const saved = await this.updatePlaylist(playlist.id, {
         name: playlist.name,
         cipherIds: [...playlist.cipherIds, cipherId],
+        ...(versionId && {
+          versions: { ...playlist.versions, [cipherId]: versionId },
+        }),
       });
 
       if (saved) {
@@ -574,6 +631,19 @@ export const useLibraryStore = defineStore("library", {
           name: playlist.name,
         });
       }
+    },
+
+    // QUAL VERSÃO DA MÚSICA ESTA PLAYLIST TOCA
+    setPlaylistVersion(
+      playlist: Playlist,
+      cipherId: string,
+      versionId: string
+    ) {
+      return this.updatePlaylist(playlist.id, {
+        name: playlist.name,
+        cipherIds: playlist.cipherIds,
+        versions: { ...playlist.versions, [cipherId]: versionId },
+      });
     },
 
     removeFromPlaylist(playlist: Playlist, index: number) {

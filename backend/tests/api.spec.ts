@@ -21,9 +21,9 @@ async function verifyGoogleToken(credential: string) {
   };
 }
 
-const SONG = {
-  title: "Garota de Ipanema",
-  artist: "Tom Jobim",
+const VERSION = {
+  id: "v1",
+  name: "",
   instrument: "guitar",
   tuning: ["E", "B", "G", "D", "A", "E"],
   tone: "F",
@@ -32,6 +32,21 @@ const SONG = {
     { id: "b", type: "verse", info: { chords: "Fmaj7   G7" } },
     { id: "c", type: "tab", info: { text: "e|--1--|" } },
   ],
+};
+
+const SONG = {
+  title: "Garota de Ipanema",
+  artist: "Tom Jobim",
+  versions: [VERSION],
+};
+
+const BASS = {
+  ...VERSION,
+  id: "v2",
+  name: "Show",
+  instrument: "bass",
+  tuning: ["G", "D", "A", "E"],
+  tone: "G",
 };
 
 async function login(googleId: string): Promise<string> {
@@ -163,14 +178,16 @@ describe("cifras", () => {
 
     const list = (await api("GET", "/api/ciphers")).json();
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ id, title: SONG.title, tone: "F" });
-    expect(list[0]).not.toHaveProperty("parts");
+    expect(list[0]).toMatchObject({ id, title: SONG.title });
+    expect(list[0].versions).toEqual([
+      { id: "v1", name: "", instrument: "guitar", tone: "F" },
+    ]);
 
     const edited = await api("PUT", `/api/ciphers/${id}`, {
       ...SONG,
-      tone: "G",
+      versions: [{ ...VERSION, tone: "G" }],
     });
-    expect(edited.json().tone).toBe("G");
+    expect(edited.json().versions[0].tone).toBe("G");
 
     expect((await api("DELETE", `/api/ciphers/${id}`)).statusCode).toBe(204);
     expect((await api("GET", `/api/ciphers/${id}`)).statusCode).toBe(404);
@@ -180,7 +197,7 @@ describe("cifras", () => {
     const api = as(await login("alice"));
     const response = await api("POST", "/api/ciphers", {
       ...SONG,
-      parts: [{ id: "a", type: "solo", info: {} }],
+      versions: [{ ...VERSION, parts: [{ id: "a", type: "solo", info: {} }] }],
     });
 
     expect(response.statusCode).toBe(400);
@@ -211,7 +228,7 @@ describe("cifras", () => {
     const a = (await api("POST", "/api/ciphers", SONG)).json().id;
     const b = (await api("POST", "/api/ciphers", SONG)).json().id;
 
-    await api("PUT", `/api/ciphers/${a}`, { ...SONG, tone: "G" });
+    await api("PUT", `/api/ciphers/${a}`, { ...SONG, title: "Editada" });
 
     const ids = (await api("GET", "/api/ciphers"))
       .json()
@@ -379,7 +396,7 @@ describe("compartilhar por link", () => {
       cipherIds: [b, a],
     });
     expect(response.json().ciphers).toHaveLength(2);
-    expect(response.json().ciphers[0].parts).toEqual(SONG.parts);
+    expect(response.json().ciphers[0].versions).toEqual([VERSION]);
     expect(response.body).not.toMatch(/userId|alice|position/);
   });
 
@@ -387,7 +404,7 @@ describe("compartilhar por link", () => {
     const { api, a, playlist, share } = await setup();
     const token = await share("playlist", playlist);
 
-    await api("PUT", `/api/ciphers/${a}`, { ...SONG, title: "A2", tone: "G" });
+    await api("PUT", `/api/ciphers/${a}`, { ...SONG, title: "A2" });
     await api("PUT", `/api/playlists/${playlist}`, {
       name: "Show 2",
       cipherIds: [a],
@@ -397,7 +414,7 @@ describe("compartilhar por link", () => {
 
     expect(shared).toMatchObject({ name: "Show 2", cipherIds: [a] });
     expect(shared.ciphers).toHaveLength(1);
-    expect(shared.ciphers[0]).toMatchObject({ title: "A2", tone: "G" });
+    expect(shared.ciphers[0]).toMatchObject({ title: "A2" });
   });
 
   it("a cifra avulsa abre sozinha", async () => {
@@ -481,6 +498,143 @@ describe("compartilhar por link", () => {
       { type: "cipher", targetId: "x" },
     ]) {
       expect((await api("POST", "/api/shares", payload)).statusCode).toBe(400);
+    }
+  });
+});
+
+describe("versões", () => {
+  // COMO FICAVA NO BANCO ANTES DAS VERSÕES
+  async function legacy(api: ReturnType<typeof as>) {
+    const { id } = (await api("GET", "/api/auth/me")).json().user;
+    const { id: _id, name: _name, ...fields } = VERSION;
+    const { insertedId } = await db.collection("ciphers").insertOne({
+      ...fields,
+      title: "Antiga",
+      artist: "Tom Jobim",
+      userId: new ObjectId(id as string),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    return insertedId;
+  }
+
+  it("guarda várias versões da mesma música", async () => {
+    const api = as(await login("alice"));
+    const song = { ...SONG, versions: [VERSION, BASS] };
+    const { id } = (await api("POST", "/api/ciphers", song)).json();
+
+    expect((await api("GET", `/api/ciphers/${id}`)).json()).toMatchObject(song);
+    expect((await api("GET", "/api/ciphers")).json()[0].versions).toEqual([
+      { id: "v1", name: "", instrument: "guitar", tone: "F" },
+      { id: "v2", name: "Show", instrument: "bass", tone: "G" },
+    ]);
+  });
+
+  it("cifra antiga é lida como uma versão e convertida ao salvar", async () => {
+    const api = as(await login("alice"));
+    const _id = await legacy(api);
+    const url = `/api/ciphers/${_id.toHexString()}`;
+
+    expect((await api("GET", url)).json().versions).toEqual([VERSION]);
+    expect((await api("GET", "/api/ciphers")).json()[0].versions).toEqual([
+      { id: "v1", name: "", instrument: "guitar", tone: "F" },
+    ]);
+
+    const versions = [VERSION, BASS];
+    const saved = await api("PUT", url, { title: "Antiga", versions });
+    const doc = await db.collection("ciphers").findOne({ _id });
+
+    expect(saved.json().versions).toEqual(versions);
+    expect(doc?.versions).toEqual(versions);
+    for (const field of ["instrument", "tuning", "tone", "parts"]) {
+      expect(doc).not.toHaveProperty(field);
+    }
+  });
+
+  it("recusa o formato antigo, sem versão ou com versão repetida", async () => {
+    const api = as(await login("alice"));
+    const song = { ...SONG, versions: [VERSION, BASS] };
+    const { id } = (await api("POST", "/api/ciphers", song)).json();
+    const { versions: _versions, ...info } = SONG;
+
+    for (const body of [
+      { ...info, ...VERSION },
+      { ...info, versions: [] },
+      { ...info, versions: [VERSION, VERSION] },
+    ]) {
+      const response = await api("PUT", `/api/ciphers/${id}`, body);
+
+      expect(response.statusCode).toBe(400);
+    }
+    expect(
+      (await api("GET", `/api/ciphers/${id}`)).json().versions
+    ).toHaveLength(2);
+  });
+
+  it("aceita música acima de 1 MB", async () => {
+    const api = as(await login("alice"));
+    const text = "x".repeat(700_000);
+    const parts = [{ id: "a", type: "textField", info: { text } }];
+    const response = await api("POST", "/api/ciphers", {
+      ...SONG,
+      versions: [
+        { ...VERSION, parts },
+        { ...BASS, parts },
+      ],
+    });
+
+    expect(response.statusCode).toBe(201);
+  });
+
+  it("a playlist guarda a versão de cada cifra, e o link a mostra", async () => {
+    const api = as(await login("alice"));
+    const song = { ...SONG, versions: [VERSION, BASS] };
+    const a = (await api("POST", "/api/ciphers", song)).json().id;
+    const b = (await api("POST", "/api/ciphers", song)).json().id;
+    const created = await api("POST", "/api/playlists", {
+      name: "Casamento",
+      cipherIds: [a, b],
+      versions: { [a]: "v2" },
+    });
+    const url = `/api/playlists/${created.json().id}`;
+
+    expect(created.json().versions).toEqual({ [a]: "v2" });
+
+    // SEM versions: MANTÉM
+    await api("PUT", url, { name: "Casamento", cipherIds: [b, a] });
+    expect((await api("GET", url)).json().versions).toEqual({ [a]: "v2" });
+
+    const both = { [a]: "v2", [b]: "v2" };
+    await api("PUT", url, { name: "Show", cipherIds: [b, a], versions: both });
+
+    const { token } = (
+      await api("POST", "/api/shares", {
+        type: "playlist",
+        targetId: created.json().id,
+      })
+    ).json();
+    const shared = await app.inject({ url: `/api/shared/${token}` });
+
+    expect(shared.json().versions).toEqual(both);
+    expect(shared.json().ciphers[0].versions).toEqual([VERSION, BASS]);
+    expect(shared.body).not.toMatch(/userId|alice/);
+
+    // EXCLUIR A CIFRA LEVA A ESCOLHA JUNTO
+    await api("DELETE", `/api/ciphers/${a}`);
+    expect((await api("GET", url)).json().versions).toEqual({ [b]: "v2" });
+  });
+
+  it("recusa versão da playlist fora do formato", async () => {
+    const api = as(await login("alice"));
+
+    for (const versions of [{ x: "v1" }, ["v1"], "v1"]) {
+      const response = await api("POST", "/api/playlists", {
+        name: "Show",
+        versions,
+      });
+
+      expect(response.statusCode).toBe(400);
     }
   });
 });

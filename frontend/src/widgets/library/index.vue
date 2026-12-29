@@ -206,7 +206,9 @@
                   {{ $t("components.library.open") }}
                 </TheButton>
 
-                <DropdownMenuRoot>
+                <DropdownMenuRoot
+                  @update:open="$event && resetAddVersion(cipher)"
+                >
                   <DropdownMenuTrigger
                     class="the-button the-button--ghost the-button--sm the-button--icon library__add"
                     :aria-label="$t('components.library.addToPlaylist')"
@@ -221,6 +223,30 @@
                       align="end"
                       :sideOffset="4"
                     >
+                      <!-- MAIS DE UMA VERSÃO: ESCOLHE ANTES QUAL VAI -->
+                      <template v-if="cipher.versions.length > 1">
+                        <DropdownMenuLabel class="library__menu-label">
+                          {{ $t("components.versions.choose") }}
+                        </DropdownMenuLabel>
+                        <DropdownMenuRadioGroup v-model="addVersionId">
+                          <DropdownMenuRadioItem
+                            v-for="option in versionOptions(cipher)"
+                            :key="option.id"
+                            class="dropdown__item library__add-version"
+                            :value="option.id"
+                            @select.prevent
+                          >
+                            <CircleIcon
+                              v-if="option.id != addVersionId"
+                              :size="16"
+                            />
+                            <CircleCheck v-else :size="16" />
+                            {{ option.label }}
+                          </DropdownMenuRadioItem>
+                        </DropdownMenuRadioGroup>
+                        <DropdownMenuSeparator class="dropdown__separator" />
+                      </template>
+
                       <DropdownMenuLabel class="library__menu-label">
                         {{ $t("components.library.addToPlaylist") }}
                       </DropdownMenuLabel>
@@ -234,7 +260,15 @@
                             ? $t('components.library.alreadyInPlaylist')
                             : undefined
                         "
-                        @select="addToPlaylist(playlist, cipher.id)"
+                        @select="
+                          addToPlaylist(
+                            playlist,
+                            cipher.id,
+                            cipher.versions.length > 1
+                              ? addVersionId
+                              : undefined
+                          )
+                        "
                       >
                         <Check
                           v-if="playlist.cipherIds.includes(cipher.id)"
@@ -442,6 +476,10 @@
                 v-for="(id, index) in playlist.cipherIds"
                 :key="songKeys(playlist)[index]"
                 class="library__item library__song"
+                :class="{
+                  'library__song--versions':
+                    (cipherById(id)?.versions.length ?? 0) > 1,
+                }"
               >
                 <button
                   class="library__drag"
@@ -457,9 +495,36 @@
                   <GripVertical :size="16" />
                 </button>
                 <span class="library__position">{{ index + 1 }}</span>
-                <button class="library__song-title" @click="openCipher(id)">
+                <button
+                  class="library__song-title"
+                  @click="openCipher(id, versionOf(playlist, id))"
+                >
                   {{ titleOf(cipherById(id)) }}
                 </button>
+
+                <!-- QUAL VERSÃO DA MÚSICA ESTA PLAYLIST TOCA -->
+                <select
+                  v-if="(cipherById(id)?.versions.length ?? 0) > 1"
+                  class="library__version"
+                  :value="versionOf(playlist, id)"
+                  :aria-label="$t('components.versions.choose')"
+                  :title="$t('components.versions.choose')"
+                  @change="
+                    setPlaylistVersion(
+                      playlist,
+                      id,
+                      ($event.target as HTMLSelectElement).value
+                    )
+                  "
+                >
+                  <option
+                    v-for="option in versionOptions(cipherById(id))"
+                    :key="option.id"
+                    :value="option.id"
+                  >
+                    {{ option.label }}
+                  </option>
+                </select>
 
                 <div class="library__actions">
                   <TheButton
@@ -502,7 +567,10 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuRoot,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   TabsContent,
   TabsList,
@@ -511,6 +579,8 @@ import {
 } from "reka-ui";
 import {
   Check,
+  Circle,
+  CircleCheck,
   Download,
   GripVertical,
   ListChecks,
@@ -528,9 +598,11 @@ import {
 } from "lucide-vue-next";
 import { VueDraggable } from "vue-draggable-plus";
 import { pickFiles } from "@/core/files";
+import { pickVersion, versionLabels } from "@/core/versions";
 import { readSongFiles, SONG_FILE_ACCEPT } from "@/stores/commands";
 import { useLibraryStore } from "@/stores/library";
 import { useShareStore } from "@/stores/share";
+import { useSongStore } from "@/stores/song";
 import { useStageStore } from "@/stores/stage";
 import { useUiStore } from "@/stores/ui";
 import type { CipherSummary, Playlist } from "@/types/library";
@@ -548,12 +620,17 @@ export default defineComponent({
 
   components: {
     Check,
+    CircleCheck,
+    CircleIcon: Circle,
     Download,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuPortal,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuRoot,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
     GripVertical,
     ListChecks,
@@ -582,6 +659,8 @@ export default defineComponent({
       newName: "",
       editingId: null as string | null,
       editingName: "",
+      // A VERSÃO MARCADA NO MENU "ADICIONAR À PLAYLIST" ABERTO
+      addVersionId: "",
       selecting: false,
       // NA ORDEM EM QUE FORAM MARCADAS; A EXPORTAÇÃO SEGUE A ORDEM DO ACERVO
       selected: [] as string[],
@@ -658,6 +737,7 @@ export default defineComponent({
       "updatePlaylist",
       "addToPlaylist",
       "removeFromPlaylist",
+      "setPlaylistVersion",
       "moveInPlaylist",
       "reorderPlaylist",
       "deletePlaylist",
@@ -713,6 +793,29 @@ export default defineComponent({
       return cipher?.title || this.$t("components.library.untitled");
     },
 
+    versionOptions(cipher?: CipherSummary): { id: string; label: string }[] {
+      const versions = cipher?.versions ?? [];
+      const labels = versionLabels(versions, (key) => this.$t(key));
+
+      return versions.map(({ id }, index) => ({ id, label: labels[index] }));
+    },
+
+    versionOf(playlist: Playlist, cipherId: string): string | undefined {
+      const cipher = this.cipherById(cipherId);
+
+      return (
+        cipher && pickVersion(cipher.versions, playlist.versions[cipherId]).id
+      );
+    },
+
+    // COMEÇA NA ABA ABERTA NO EDITOR, SE FOR DESTA MÚSICA
+    resetAddVersion(cipher: CipherSummary) {
+      const open =
+        cipher.id == this.cipherId ? useSongStore().versionId : undefined;
+
+      this.addVersionId = pickVersion(cipher.versions, open).id;
+    },
+
     // "Tom Jobim · Violão/Guitarra · F · Atualizada em 21/10/2026 11:30"
     details(cipher: CipherSummary): string {
       const date = new Date(cipher.updatedAt).toLocaleString(
@@ -722,8 +825,11 @@ export default defineComponent({
 
       return [
         cipher.artist,
-        this.$t(`components.tuning.${cipher.instrument}`),
-        cipher.tone,
+        this.versionOptions(cipher)
+          .map(({ label }) => label)
+          .join(", "),
+        // CADA VERSÃO TEM O SEU TOM: COM VÁRIAS, NÃO CABE NA LINHA
+        cipher.versions.length == 1 && cipher.versions[0].tone,
         this.$t("components.library.updated", { date }),
       ]
         .filter(Boolean)
@@ -791,8 +897,8 @@ export default defineComponent({
       useStageStore().playPlaylist(playlist, start);
     },
 
-    async openCipher(id: string) {
-      if (await this.open(id)) this.setLibraryOpen(false);
+    async openCipher(id: string, versionId?: string) {
+      if (await this.open(id, versionId)) this.setLibraryOpen(false);
     },
 
     async create() {
@@ -1116,6 +1222,22 @@ export default defineComponent({
   &__song {
     padding: var(--space-1) var(--space-2);
     background: var(--color-surface);
+
+    // CELULAR: A VERSÃO E AS AÇÕES VÃO PARA BAIXO DO NOME
+    &--versions {
+      @media (max-width: 480px) {
+        flex-wrap: wrap;
+
+        .library__song-title {
+          flex-basis: calc(100% - 80px);
+        }
+
+        .library__version {
+          max-width: 60%;
+          margin-left: auto;
+        }
+      }
+    }
   }
 
   &__drag {
@@ -1150,6 +1272,18 @@ export default defineComponent({
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     text-align: right;
+  }
+
+  &__version {
+    flex: none;
+    max-width: 40%;
+    height: 28px;
+    padding: 0 var(--space-1);
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    font-size: var(--text-xs);
   }
 
   &__song-title {
