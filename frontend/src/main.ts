@@ -17,4 +17,5 @@ const app = createApp(App)
 
 setupStores();
 
-app.mount("#app");
+// ESPERA A ROTA: O LINK COMPARTILHADO NÃO PISCA A BARRA DO EDITOR
+router.isReady().finally(() => app.mount("#app"));

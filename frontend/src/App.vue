@@ -1,9 +1,9 @@
 <template>
   <div id="app">
-    <TheAppBar />
+    <TheAppBar v-if="!$route.meta.shared" />
 
     <main class="workspace">
-      <router-view />
+      <router-view :key="$route.path" />
     </main>
 
     <TheToast />
@@ -12,8 +12,9 @@
     <TheExport />
     <TheLogin />
     <TheLibrary />
+    <TheShare />
     <TheStage />
-    <TheCommandPalette />
+    <TheCommandPalette v-if="!$route.meta.shared" />
   </div>
 </template>
 
@@ -48,6 +49,9 @@ export default defineComponent({
     ...mapActions(useLibraryStore, ["save"]),
 
     handleShortcuts(event: KeyboardEvent) {
+      // LINK COMPARTILHADO: A MÚSICA DO EDITOR NÃO ESTÁ NA TELA
+      if (this.$route.meta.shared) return;
+
       const target = event.target as HTMLElement;
       const command = event.ctrlKey || event.metaKey;
 

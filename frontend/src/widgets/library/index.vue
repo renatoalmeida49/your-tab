@@ -258,6 +258,23 @@
                   size="sm"
                   variant="ghost"
                   icon
+                  class="library__share-cipher"
+                  :class="{
+                    'library__share--active': findShare('cipher', cipher.id),
+                  }"
+                  :title="$t('components.share.title.cipher')"
+                  :aria-label="$t('components.share.title.cipher')"
+                  @click="
+                    share({ type: 'cipher', id: cipher.id, name: cipher.title })
+                  "
+                >
+                  <Share2 :size="16" />
+                </TheButton>
+
+                <TheButton
+                  size="sm"
+                  variant="ghost"
+                  icon
                   class="library__delete"
                   :title="$t('components.library.delete')"
                   :aria-label="$t('components.library.delete')"
@@ -345,6 +362,30 @@
                   <span class="library__play-label">
                     {{ $t("components.library.play") }}
                   </span>
+                </TheButton>
+                <TheButton
+                  size="sm"
+                  variant="ghost"
+                  icon
+                  class="library__share-playlist"
+                  :class="{
+                    'library__share--active': findShare(
+                      'playlist',
+                      playlist.id
+                    ),
+                  }"
+                  :title="$t('components.share.title.playlist')"
+                  :aria-label="$t('components.share.title.playlist')"
+                  :disabled="!playlist.cipherIds.length"
+                  @click="
+                    share({
+                      type: 'playlist',
+                      id: playlist.id,
+                      name: playlist.name,
+                    })
+                  "
+                >
+                  <Share2 :size="16" />
                 </TheButton>
                 <TheButton
                   size="sm"
@@ -480,6 +521,7 @@ import {
   Play,
   Plus,
   Search,
+  Share2,
   Trash2,
   Upload,
   X,
@@ -488,6 +530,7 @@ import { VueDraggable } from "vue-draggable-plus";
 import { pickFiles } from "@/core/files";
 import { readSongFiles, SONG_FILE_ACCEPT } from "@/stores/commands";
 import { useLibraryStore } from "@/stores/library";
+import { useShareStore } from "@/stores/share";
 import { useStageStore } from "@/stores/stage";
 import { useUiStore } from "@/stores/ui";
 import type { CipherSummary, Playlist } from "@/types/library";
@@ -521,6 +564,7 @@ export default defineComponent({
     Play,
     Plus,
     SearchIcon: Search,
+    Share2,
     TabsContent,
     TabsList,
     TabsRoot,
@@ -554,6 +598,7 @@ export default defineComponent({
       "loadFailed",
       "transferring",
     ]),
+    ...mapState(useShareStore, { findShare: "find" }),
 
     // SÓ AS QUE AINDA ESTÃO NO ACERVO (UMA MARCADA PODE TER SIDO EXCLUÍDA),
     // NA ORDEM DO ACERVO
@@ -597,11 +642,13 @@ export default defineComponent({
       this.editingId = null;
       this.stopSelecting();
       this.fetchAll();
+      this.loadShares();
     },
   },
 
   methods: {
     ...mapActions(useUiStore, ["setLibraryOpen"]),
+    ...mapActions(useShareStore, { share: "open", loadShares: "load" }),
     ...mapActions(useLibraryStore, [
       "fetchAll",
       "open",
@@ -998,6 +1045,27 @@ export default defineComponent({
     display: flex;
     align-items: center;
     gap: var(--space-1);
+  }
+
+  // CELULAR: AS AÇÕES VÃO PARA A LINHA DE BAIXO E O NOME FICA LEGÍVEL
+  &__cipher,
+  &__playlist-header {
+    @media (max-width: 480px) {
+      flex-wrap: wrap;
+
+      .library__info {
+        flex-basis: calc(100% - 60px);
+      }
+
+      .library__actions {
+        margin-left: auto;
+      }
+    }
+  }
+
+  // JÁ TEM LINK ATIVO
+  &__share--active.the-button {
+    color: var(--color-accent);
   }
 
   // CELULAR: "TOCAR" E "IMPORTAR PLAYLIST" SÓ COM O ÍCONE (TÊM title)

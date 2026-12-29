@@ -1,7 +1,10 @@
 <template>
   <DialogRoot :open="true" @update:open="onOpenChange">
     <DialogPortal>
-      <DialogOverlay class="modal__overlay" />
+      <DialogOverlay
+        class="modal__overlay"
+        :class="{ 'modal__overlay--above': above }"
+      />
 
       <DialogContent
         class="modal"
@@ -62,6 +65,8 @@ export default defineComponent({
     title: { type: String, required: true },
     showFooter: { type: Boolean, default: true },
     wide: { type: Boolean, default: false },
+    // ABERTO POR CIMA DE OUTRO MODAL: ESCURECE O DE BAIXO
+    above: { type: Boolean, default: false },
   },
 
   methods: {
@@ -83,6 +88,11 @@ export default defineComponent({
   z-index: 9998;
   background: var(--color-overlay);
   animation: modal-fade var(--duration-normal) ease-out;
+
+  // EMPATA COM O MODAL DE BAIXO E VENCE POR VIR DEPOIS NO DOCUMENTO
+  &--above {
+    z-index: 9999;
+  }
 }
 
 .modal {

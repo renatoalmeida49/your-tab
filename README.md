@@ -23,6 +23,7 @@ Acervo na nuvem:
 * Login com a conta Google
 * "Salvar" (`Ctrl+S`) guarda a música no seu acervo; abra, busque, reordene (arrastando) e exclua suas cifras de qualquer lugar
 * Playlists: monte repertórios com as cifras do acervo, na ordem que quiser
+* Compartilhe uma playlist ou cifra por link: a banda abre e toca no palco sem precisar de conta, e quem quiser salva uma cópia no próprio acervo
 
 ## :clipboard: Sumário
 
