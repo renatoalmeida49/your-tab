@@ -256,6 +256,48 @@ test.describe("logado", () => {
       .toEqual([second.id, third.id, first.id]);
   });
 
+  test("playlists grandes: fechadas, abrem uma por vez e não rolam a tela", async ({
+    page,
+    api,
+  }) => {
+    const ids = Array.from(
+      { length: 25 },
+      (_, index) => api.addCipher({ ...SONG, title: `Música ${index}` }).id
+    );
+    // A MAIS NOVA VEM PRIMEIRO, COMO NA API
+    api.addPlaylist("Luau", ids);
+    api.addPlaylist("Show", ids);
+
+    await openLibrary(page);
+    await page.locator(".library__tab-playlists").click();
+
+    const toggles = page.locator(".library__toggle");
+    const songs = page.locator(".library__song");
+
+    await expect(toggles).toHaveCount(2);
+    await expect(songs).toHaveCount(0);
+    await expect(toggles.nth(1)).toBeInViewport();
+
+    // NO FIM DA PRIMEIRA, O CABEÇALHO DELA CONTINUA À VISTA
+    await toggles.nth(0).click();
+    await expect(songs).toHaveCount(25);
+    await songs.nth(24).scrollIntoViewIfNeeded();
+    await expect(toggles.nth(0)).toBeInViewport();
+
+    // ABRIR A SEGUNDA FECHA A PRIMEIRA, E O NOME DELA NÃO SAI DA TELA
+    await toggles.nth(1).click();
+    await expect(toggles.nth(0)).toHaveAttribute("aria-expanded", "false");
+    await expect(songs).toHaveCount(25);
+    await expect(toggles.nth(1)).toBeInViewport();
+    await expect(songs.nth(0)).toBeInViewport();
+
+    // FECHAR DO FIM DA LISTA VOLTA A MOSTRAR AS DUAS
+    await songs.nth(24).scrollIntoViewIfNeeded();
+    await toggles.nth(1).click();
+    await expect(songs).toHaveCount(0);
+    await expect(toggles.nth(0)).toBeInViewport();
+  });
+
   test("playlist: se a API recusar, a ordem volta", async ({ page, api }) => {
     const first = api.addCipher({ ...SONG, title: "Primeira" });
     const second = api.addCipher({ ...SONG, title: "Segunda" });

@@ -576,13 +576,18 @@ export const useLibraryStore = defineStore("library", {
       }
     },
 
-    async createPlaylist(name: string) {
+    // O id DA PLAYLIST NOVA, OU null SE FALHOU
+    async createPlaylist(name: string): Promise<string | null> {
       try {
         const playlist = await api.createPlaylist({ name, cipherIds: [] });
 
         this.playlists.unshift(playlist);
+
+        return playlist.id;
       } catch (error) {
         reportApiError(error);
+
+        return null;
       }
     },
 

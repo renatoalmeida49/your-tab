@@ -12,10 +12,6 @@ import { useUiStore } from "./ui";
 // DEIXA A RESPOSTA ANTIGA SOBRESCREVER A NOVA
 let playRequest = 0;
 
-function shiftKey(index: number, versionId = ""): string {
-  return `${index}:${versionId}`;
-}
-
 // O QUE O MODO PALCO ESTÁ TOCANDO. SEM PLAYLIST, MOSTRA A MÚSICA DO EDITOR
 // (E O TOM MUDA NO EDITOR). COM PLAYLIST, AS CIFRAS JÁ VÊM TODAS BAIXADAS
 // (TROCAR DE MÚSICA É INSTANTÂNEO E FUNCIONA SE A REDE CAIR NO MEIO DO SHOW)
@@ -28,8 +24,8 @@ export const useStageStore = defineStore("stage", {
     // A VERSÃO QUE ESTÁ SENDO TOCADA DE CADA MÚSICA. COMEÇA NA ESCOLHIDA NA
     // PLAYLIST; TROCAR NO PALCO NÃO MUDA A PLAYLIST
     versionIds: [] as string[],
-    // SEMITONS DE CADA MÚSICA E VERSÃO, SÓ NESTA SESSÃO DO PALCO
-    shifts: {} as Record<string, number>,
+    // SEMITONS DE CADA MÚSICA (EM TODAS AS VERSÕES), SÓ NESTA SESSÃO DO PALCO
+    shifts: {} as Record<number, number>,
     loading: false,
   }),
 
@@ -40,9 +36,7 @@ export const useStageStore = defineStore("stage", {
         ? pickVersion(this.song.versions, state.versionIds[state.index])
         : null;
     },
-    shift(state): number {
-      return state.shifts[shiftKey(state.index, this.version?.id)] ?? 0;
-    },
+    shift: (state): number => state.shifts[state.index] ?? 0,
     hasPrevious: (state): boolean => !!state.playlist && state.index > 0,
     hasNext: (state): boolean =>
       !!state.playlist && state.index < state.songs.length - 1,
@@ -131,8 +125,7 @@ export const useStageStore = defineStore("stage", {
         return;
       }
 
-      this.shifts[shiftKey(this.index, this.version?.id)] =
-        this.shift + semitones;
+      this.shifts[this.index] = this.shift + semitones;
     },
 
     // SEM PLAYLIST, TROCA A ABA DO EDITOR

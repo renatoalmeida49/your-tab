@@ -93,6 +93,7 @@ test.describe("palco com playlist", () => {
 
   test("▶ numa música começa a playlist por ela", async ({ page }) => {
     await openPlaylists(page);
+    await playlistSection(page, "Show").locator(".library__toggle").click();
     await playlistSection(page, "Show")
       .locator(".library__play-from")
       .nth(1)

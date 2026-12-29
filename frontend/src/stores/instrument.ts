@@ -11,8 +11,10 @@ export const useInstrumentStore = defineStore("instrument", {
   }),
 
   actions: {
+    // O TOM É DA MÚSICA: ESCRITO NUMA VERSÃO, VALE PARA TODAS
     newTone(tone: string) {
       this.tone = tone;
+      for (const version of useSongStore().versions) version.tone = tone;
     },
 
     // TROCA INSTRUMENTO E AFINAÇÃO E ATUALIZA AS TABS JÁ ESCRITAS

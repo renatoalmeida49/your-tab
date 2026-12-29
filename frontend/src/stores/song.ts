@@ -44,6 +44,18 @@ function createPart(type: PartType, content = ""): Part {
   }
 }
 
+function transposeParts(parts: Part[], semitones: number): void {
+  for (const part of parts) {
+    if (part.type == "verse") {
+      part.info.chords = transposeText(part.info.chords, semitones);
+    }
+
+    if (part.type == "tab") {
+      part.info.text = transposeTab(part.info.text, semitones);
+    }
+  }
+}
+
 // FORA DAS AÇÕES: DENTRO DE OUTRA AÇÃO, O HISTÓRICO CONTARIA COMO UMA TROCA DE
 // ABA À PARTE
 function openVersion(versions: SongVersion[], target: SongVersion): void {
@@ -222,20 +234,20 @@ export const useSongStore = defineStore("song", {
     },
 
     // ACORDES DOS VERSOS, TRASTES DAS TABS E TOM
+    // DE TODAS AS VERSÕES: A BANDA TOCA NO MESMO TOM. CADA UMA PARTE DO SEU:
+    // MÚSICAS SALVAS ANTES DISSO PODEM TER VERSÕES EM TONS DIFERENTES
     transpose(semitones: number) {
       const instrument = useInstrumentStore();
 
-      for (const part of this.parts) {
-        if (part.type == "verse") {
-          part.info.chords = transposeText(part.info.chords, semitones);
-        }
+      transposeParts(this.parts, semitones);
+      instrument.tone = transposeChord(instrument.tone.trim(), semitones);
 
-        if (part.type == "tab") {
-          part.info.text = transposeTab(part.info.text, semitones);
-        }
+      for (const version of this.versions) {
+        if (version.id == this.versionId) continue;
+
+        transposeParts(version.parts, semitones);
+        version.tone = transposeChord(version.tone.trim(), semitones);
       }
-
-      instrument.newTone(transposeChord(instrument.tone.trim(), semitones));
     },
 
     // GUARDA A ABA ABERTA E TRAZ OUTRA PARA O EDITOR

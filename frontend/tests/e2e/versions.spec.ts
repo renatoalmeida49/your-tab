@@ -75,7 +75,7 @@ test("baixo num casamento e violão no outro, com a mesma cifra", async ({
   await expect(save(page)).toHaveText("Salvo");
   expect(cipher.id).toBe(api.ciphers[0].id);
   expect(api.ciphers[0].versions).toMatchObject([
-    BASS,
+    { ...BASS, tone: "C#" },
     { instrument: "guitar", tone: "C#", parts: [{ type: "verse" }] },
   ]);
 
@@ -96,18 +96,21 @@ test("baixo num casamento e violão no outro, com a mesma cifra", async ({
   await page.locator(".library__tab-playlists").click();
   const selected = (name: string) =>
     playlist(page, name).locator(".library__version option:checked");
+  await playlist(page, "Tiago").locator(".library__toggle").click();
   await expect(selected("Tiago")).toHaveText("Baixo");
+  await playlist(page, "Roberto").locator(".library__toggle").click();
   await expect(selected("Roberto")).toHaveText("Violão/Guitarra");
 
   const stage = page.locator(".stage");
 
   await playlist(page, "Tiago").locator(".library__play-playlist").click();
-  await expect(stage.locator(".stage__tone")).toHaveText("C");
+  await expect(stage.locator(".stage__song")).toContainText("no baixo");
   await page.keyboard.press("Escape");
 
   await openLibrary(page);
   await page.locator(".library__tab-playlists").click();
   await playlist(page, "Roberto").locator(".library__play-playlist").click();
+  await expect(stage.locator(".stage__song")).not.toContainText("no baixo");
   await expect(stage.locator(".stage__tone")).toHaveText("C#");
 });
 
@@ -158,6 +161,53 @@ test.describe("abas no editor", () => {
     await page.locator(".app-bar__redo").click();
     await tabs(page).nth(1).click();
     expect(await songParts(page)).toEqual(["text:no violão", "verse"]);
+  });
+
+  test("mudar o tom vale para todas as versões; desfazer também", async ({
+    page,
+    api,
+  }) => {
+    const verse = (chords: string) => [
+      { id: "p1", type: "verse", info: { chords } },
+    ];
+    signedIn(api, [
+      { ...BASS, parts: verse("C G") },
+      { ...GUITAR, tone: "C", parts: verse("C Am") },
+    ]);
+    await page.goto("/");
+    await openSong(page);
+
+    const saved = async () => {
+      await save(page).click();
+      await expect(save(page)).toHaveText("Salvo");
+      return (api.ciphers[0].versions as (typeof BASS)[]).map(
+        ({ tone, parts }) => [
+          tone,
+          (parts[0].info as object as { chords: string }).chords,
+        ]
+      );
+    };
+
+    await page.locator(".tab-header__transpose-up").click();
+    expect(await saved()).toEqual([
+      ["C#", "C# G#"],
+      ["C#", "C# A#m"],
+    ]);
+
+    await page.locator(".app-bar__undo").click();
+    expect(await saved()).toEqual([
+      ["C", "C G"],
+      ["C", "C Am"],
+    ]);
+
+    // ESCRITO À MÃO: SÓ O NOME DO TOM, EM TODAS
+    await page.locator(".tab-header__tone").fill("G");
+    expect(await saved()).toEqual([
+      ["G", "C G"],
+      ["G", "C Am"],
+    ]);
+    await tabs(page).nth(1).click();
+    await expect(page.locator(".tab-header__tone")).toHaveText("G");
   });
 
   test("renomeia, e vazio volta a mostrar o instrumento", async ({
@@ -328,7 +378,7 @@ test.describe("link compartilhado", () => {
     await expect(page.locator(".shared__instrument")).toHaveCount(0);
   });
 
-  test("abre na versão da playlist e deixa trocar, com tom próprio", async ({
+  test("abre na versão da playlist e deixa trocar, no tom do palco", async ({
     page,
     api,
   }) => {
@@ -355,7 +405,7 @@ test.describe("link compartilhado", () => {
 
     await stage.locator(".stage__version").nth(0).click();
     await expect(stage.locator(".stage__song")).toContainText("no baixo");
-    await expect(tone).toHaveText("C");
+    await expect(tone).toHaveText("C#");
 
     await stage.locator(".stage__version").nth(1).click();
     await expect(tone).toHaveText("D#");
