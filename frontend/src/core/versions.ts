@@ -1,6 +1,7 @@
 // VERSÕES DE UMA MÚSICA (EX: BAIXO E VIOLÃO): TÍTULO E ARTISTA SÃO COMUNS, O
 // RESTO É DE CADA UMA
 
+import { sameFamily } from "@/core/config/tunings";
 import type { Instrument, SongVersion, VersionSummary } from "@/types/song";
 
 // O id DA PRIMEIRA VERSÃO DE TODA MÚSICA. A API USA O MESMO PARA AS CIFRAS DE
@@ -38,7 +39,8 @@ export function pickVersion<T extends { id: string }>(
 }
 
 // A VERSÃO PARA QUEM TOCA `instrument`. A ESCOLHIDA (id) VALE SE JÁ FOR DELE;
-// SENÃO, A PRIMEIRA DELE. MÚSICA SEM VERSÃO PARA ELE FICA NA ESCOLHIDA
+// SENÃO, A PRIMEIRA DELE. SEM VERSÃO PARA ELE: O GUITARRISTA USA A DE VIOLÃO (E
+// VICE-VERSA) OU, SE NEM ISSO HOUVER, FICA A ESCOLHIDA
 export function instrumentVersionIndex(
   versions: Pick<VersionSummary, "id" | "instrument">[],
   instrument: Instrument | null,
@@ -46,11 +48,22 @@ export function instrumentVersionIndex(
 ): number {
   const chosen = versionIndex(versions, id);
 
-  if (!instrument || versions[chosen].instrument == instrument) return chosen;
+  if (!instrument) return chosen;
 
-  const own = versions.findIndex((item) => item.instrument == instrument);
+  const matches = [
+    (item: Instrument) => item == instrument,
+    (item: Instrument) => sameFamily(item, instrument),
+  ];
 
-  return own < 0 ? chosen : own;
+  for (const match of matches) {
+    if (match(versions[chosen].instrument)) return chosen;
+
+    const own = versions.findIndex((item) => match(item.instrument));
+
+    if (own >= 0) return own;
+  }
+
+  return chosen;
 }
 
 // OS INSTRUMENTOS ENTRE OS QUAIS QUEM ABRE O LINK ESCOLHE. VAZIO QUANDO A

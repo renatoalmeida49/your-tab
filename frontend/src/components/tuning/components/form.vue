@@ -59,6 +59,7 @@ import { useSongStore } from "@/stores/song";
 import {
   TUNINGS,
   defaultTuning,
+  sameFamily,
   stringCounts,
   type PresetKey,
 } from "@/core/config/tunings";
@@ -83,14 +84,13 @@ export default defineComponent({
   },
 
   // A AFINAÇÃO ATUAL ENTRA INTEIRA (TODAS AS CORDAS VISÍVEIS), SE FOR DESTE
-  // INSTRUMENTO. SENÃO, A PADRÃO DELE
+  // INSTRUMENTO (OU SE FOR DE VIOLÃO PARA GUITARRA). SENÃO, A PADRÃO DELE
   created() {
     const store = useInstrumentStore();
 
-    this.tuningModel =
-      store.instrument == this.instrument
-        ? [...store.tuning]
-        : defaultTuning(this.instrument);
+    this.tuningModel = sameFamily(store.instrument, this.instrument)
+      ? [...store.tuning]
+      : defaultTuning(this.instrument);
   },
 
   computed: {

@@ -26,7 +26,9 @@ export type VersePart = PartOf<"verse", VerseInfo>;
 export type TextPart = PartOf<"textField", TextInfo>;
 export type Part = TabPart | VersePart | TextPart;
 
-export type Instrument = "guitar" | "bass" | "ukulele";
+// guitar É O VIOLÃO: ANTES VALIA PARA OS DOIS, E AS MÚSICAS JÁ SALVAS FICARAM
+// NELE. electric É A GUITARRA
+export type Instrument = "guitar" | "electric" | "bass" | "ukulele";
 
 export interface InstrumentState {
   tuning: string[];

@@ -18,7 +18,7 @@ const MAX_LABEL = 4;
 const MAX_STRINGS = 12;
 const MAX_PARTS = 1000;
 const MAX_ID = 64;
-const INSTRUMENTS: Instrument[] = ["guitar", "bass", "ukulele"];
+const INSTRUMENTS: Instrument[] = ["guitar", "electric", "bass", "ukulele"];
 
 export interface SongFile {
   app: typeof APP;

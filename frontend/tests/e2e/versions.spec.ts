@@ -61,12 +61,9 @@ test("baixo num casamento e violão no outro, com a mesma cifra", async ({
   // A VERSÃO NOVA VEM EM BRANCO E ABRE A TROCA DE INSTRUMENTO
   await page.locator(".version-tabs__add").click();
   await expect(tabs(page)).toHaveText(["Baixo", "Baixo 2"]);
-  await page
-    .getByRole("dialog")
-    .getByText("Violão/Guitarra", { exact: true })
-    .click();
+  await page.getByRole("dialog").getByText("Violão", { exact: true }).click();
   await page.getByRole("dialog").locator(".tuning__submit").click();
-  await expect(tabs(page)).toHaveText(["Baixo", "Violão/Guitarra"]);
+  await expect(tabs(page)).toHaveText(["Baixo", "Violão"]);
   expect(await songParts(page)).toEqual([]);
 
   await addFromMenu(page, "verse");
@@ -81,13 +78,11 @@ test("baixo num casamento e violão no outro, com a mesma cifra", async ({
 
   // ADICIONA À OUTRA PLAYLIST; JÁ VEM MARCADA A VERSÃO ABERTA NO EDITOR
   await openLibrary(page);
-  await expect(page.locator(".library__cipher")).toContainText(
-    "Baixo, Violão/Guitarra"
-  );
+  await expect(page.locator(".library__cipher")).toContainText("Baixo, Violão");
   await page.locator(".library__add").click();
   await expect(
     page.locator(".library__add-version[data-state=checked]")
-  ).toHaveText("Violão/Guitarra");
+  ).toHaveText("Violão");
   await page
     .locator(".library__add-item")
     .filter({ hasText: "Roberto" })
@@ -99,7 +94,7 @@ test("baixo num casamento e violão no outro, com a mesma cifra", async ({
   await playlist(page, "Tiago").locator(".library__toggle").click();
   await expect(selected("Tiago")).toHaveText("Baixo");
   await playlist(page, "Roberto").locator(".library__toggle").click();
-  await expect(selected("Roberto")).toHaveText("Violão/Guitarra");
+  await expect(selected("Roberto")).toHaveText("Violão");
 
   const stage = page.locator(".stage");
 
@@ -228,9 +223,9 @@ test.describe("abas no editor", () => {
     };
 
     await rename("Casamento");
-    await expect(tabs(page)).toHaveText(["Casamento", "Violão/Guitarra"]);
+    await expect(tabs(page)).toHaveText(["Casamento", "Violão"]);
     await rename("");
-    await expect(tabs(page)).toHaveText(["Baixo", "Violão/Guitarra"]);
+    await expect(tabs(page)).toHaveText(["Baixo", "Violão"]);
   });
 
   test("excluir versão em uso avisa; a playlist toca a primeira", async ({
@@ -349,7 +344,7 @@ test.describe("link compartilhado", () => {
 
     await instrument("Violão").click();
     await expect(details).toHaveText([
-      "Legião Urbana · Violão/Guitarra",
+      "Legião Urbana · Violão",
       "Legião Urbana · Só tem Baixo",
     ]);
     await page.locator(".shared__play").click();
@@ -387,7 +382,7 @@ test.describe("link compartilhado", () => {
 
     await page.goto(`/s/${api.addShare("playlist", list.id)}`);
     await expect(page.locator(".shared__info span")).toHaveText(
-      "Legião Urbana · Violão/Guitarra"
+      "Legião Urbana · Violão"
     );
     await expect(page.locator(".shared__tone")).toHaveText("D");
 

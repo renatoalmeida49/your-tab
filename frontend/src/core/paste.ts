@@ -174,10 +174,16 @@ function allFourths(tuning: string[]): boolean {
 }
 
 // INSTRUMENTO PELAS CORDAS: 4 OU 5 É BAIXO (OU UKULELE, PELAS NOTAS); 6+ É
-// VIOLÃO, A MENOS QUE SEJA TUDO EM QUARTAS (BAIXO DE 6: C G D A E B)
-export function guessInstrument(tuning: string[]): Instrument {
+// VIOLÃO, A MENOS QUE SEJA TUDO EM QUARTAS (BAIXO DE 6: C G D A E B). AS CORDAS
+// NÃO DISTINGUEM VIOLÃO DE GUITARRA: QUEM JÁ ESTÁ NA GUITARRA CONTINUA NELA
+export function guessInstrument(
+  tuning: string[],
+  current?: Instrument
+): Instrument {
   if (UKULELE.includes(tuning.join(" ").toLowerCase())) return "ukulele";
   if (tuning.length <= 5) return "bass";
 
-  return allFourths(tuning) ? "bass" : "guitar";
+  if (allFourths(tuning)) return "bass";
+
+  return current == "electric" ? "electric" : "guitar";
 }

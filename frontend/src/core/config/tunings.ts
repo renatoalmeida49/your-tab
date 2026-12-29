@@ -17,22 +17,26 @@ export type Presets = Partial<Record<PresetKey, string[]>> & {
   defaultTuning: string[];
 };
 
-export const TUNINGS: Record<Instrument, Record<number, Presets>> = {
-  guitar: {
-    6: {
-      defaultTuning: ["e", "B", "G", "D", "A", "E"],
-      halfTuning: ["eb", "Bb", "Gb", "Db", "Ab", "Eb"],
-      oneTune: ["d", "A", "F", "C", "G", "D"],
-      dropDTuning: ["e", "B", "G", "D", "A", "D"],
-      dropCTuning: ["d", "A", "F", "C", "G", "C"],
-    },
-    7: {
-      defaultTuning: ["e", "B", "G", "D", "A", "E", "B"],
-      halfTuning: ["eb", "Bb", "Gb", "Db", "Ab", "Eb", "Bb"],
-      oneTune: ["d", "A", "F", "C", "G", "D", "A"],
-      dropATuning: ["e", "B", "G", "D", "A", "E", "A"],
-    },
+// VIOLÃO E GUITARRA TÊM AS MESMAS AFINAÇÕES
+const GUITAR: Record<number, Presets> = {
+  6: {
+    defaultTuning: ["e", "B", "G", "D", "A", "E"],
+    halfTuning: ["eb", "Bb", "Gb", "Db", "Ab", "Eb"],
+    oneTune: ["d", "A", "F", "C", "G", "D"],
+    dropDTuning: ["e", "B", "G", "D", "A", "D"],
+    dropCTuning: ["d", "A", "F", "C", "G", "C"],
   },
+  7: {
+    defaultTuning: ["e", "B", "G", "D", "A", "E", "B"],
+    halfTuning: ["eb", "Bb", "Gb", "Db", "Ab", "Eb", "Bb"],
+    oneTune: ["d", "A", "F", "C", "G", "D", "A"],
+    dropATuning: ["e", "B", "G", "D", "A", "E", "A"],
+  },
+};
+
+export const TUNINGS: Record<Instrument, Record<number, Presets>> = {
+  guitar: GUITAR,
+  electric: GUITAR,
   bass: {
     4: {
       defaultTuning: ["G", "D", "A", "E"],
@@ -57,6 +61,11 @@ export const TUNINGS: Record<Instrument, Record<number, Presets>> = {
     },
   },
 };
+
+// VIOLÃO E GUITARRA: O QUE É ESCRITO PARA UM SERVE PARA O OUTRO
+export function sameFamily(a: Instrument, b: Instrument): boolean {
+  return TUNINGS[a] == TUNINGS[b];
+}
 
 export function stringCounts(instrument: Instrument): number[] {
   return Object.keys(TUNINGS[instrument]).map(Number);

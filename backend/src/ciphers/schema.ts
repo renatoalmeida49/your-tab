@@ -26,7 +26,8 @@ const versionSchema = z.object({
   id: z.string().min(1).max(64),
   // VAZIO: O APP MOSTRA O NOME DO INSTRUMENTO
   name: z.string().trim().max(60).default(""),
-  instrument: z.enum(["guitar", "bass", "ukulele"]),
+  // guitar: VIOLÃO; electric: GUITARRA
+  instrument: z.enum(["guitar", "electric", "bass", "ukulele"]),
   tuning: z.array(z.string().max(4)).min(1).max(12),
   tone: z.string().max(10).default(""),
   parts: z.array(part).max(1000),
