@@ -168,7 +168,7 @@ export const locale = {
       title: "Versões da música",
       add: "Nova versão",
       addHint:
-        "Cria uma cópia desta versão para outro instrumento, tom ou arranjo",
+        "Cria uma versão em branco para outro instrumento, tom ou arranjo",
       choose: "Versão",
       options: "Opções da versão",
       rename: "Renomear versão",

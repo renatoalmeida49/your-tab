@@ -169,7 +169,7 @@ export const locale: MessageSchema = {
       title: "Song versions",
       add: "New version",
       addHint:
-        "Creates a copy of this version for another instrument, key or arrangement",
+        "Creates a blank version for another instrument, key or arrangement",
       choose: "Version",
       options: "Version options",
       rename: "Rename version",

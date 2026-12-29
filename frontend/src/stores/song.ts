@@ -247,24 +247,22 @@ export const useSongStore = defineStore("song", {
       }
     },
 
-    // CÓPIA DA ABA ABERTA, NO FIM. PARTES COM id NOVO: SÃO OUTRAS PARTES
+    // ABA EM BRANCO, NO FIM. SÓ O INSTRUMENTO, A AFINAÇÃO E O TOM DA ABERTA
+    // CONTINUAM, COMO PONTO DE PARTIDA
     addVersion() {
       if (this.versions.length >= MAX_VERSIONS) return;
 
       const versions = this.currentVersions;
       const current = pickVersion(versions, this.versionId);
-      const copy: SongVersion = {
+      const blank: SongVersion = {
         ...current,
         id: createId(),
         name: "",
         tuning: [...current.tuning],
-        parts: current.parts.map(
-          (part) =>
-            ({ ...part, id: createId(), info: { ...part.info } }) as Part
-        ),
+        parts: [],
       };
 
-      openVersion([...versions, copy], copy);
+      openVersion([...versions, blank], blank);
     },
 
     renameVersion(payload: { id: string; name: string }) {

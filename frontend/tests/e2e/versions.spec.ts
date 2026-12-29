@@ -58,7 +58,7 @@ test("baixo num casamento e violão no outro, com a mesma cifra", async ({
   await openSong(page);
   await expect(tabs(page)).toHaveCount(0);
 
-  // A CÓPIA ABRE A TROCA DE INSTRUMENTO
+  // A VERSÃO NOVA VEM EM BRANCO E ABRE A TROCA DE INSTRUMENTO
   await page.locator(".version-tabs__add").click();
   await expect(tabs(page)).toHaveText(["Baixo", "Baixo 2"]);
   await page
@@ -67,14 +67,16 @@ test("baixo num casamento e violão no outro, com a mesma cifra", async ({
     .click();
   await page.getByRole("dialog").locator(".tuning__submit").click();
   await expect(tabs(page)).toHaveText(["Baixo", "Violão/Guitarra"]);
+  expect(await songParts(page)).toEqual([]);
 
+  await addFromMenu(page, "verse");
   await page.locator(".tab-header__transpose-up").click();
   await save(page).click();
   await expect(save(page)).toHaveText("Salvo");
   expect(cipher.id).toBe(api.ciphers[0].id);
   expect(api.ciphers[0].versions).toMatchObject([
     BASS,
-    { instrument: "guitar", tone: "C#", parts: [{ type: "textField" }] },
+    { instrument: "guitar", tone: "C#", parts: [{ type: "verse" }] },
   ]);
 
   // ADICIONA À OUTRA PLAYLIST; JÁ VEM MARCADA A VERSÃO ABERTA NO EDITOR
