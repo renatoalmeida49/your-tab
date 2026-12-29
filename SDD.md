@@ -164,9 +164,10 @@ O Client ID do Google fica só no `.env` da API; o frontend o obtém em `GET /ap
 
 * **Acervo:** criação, edição, listagem e exclusão de cifras. A listagem traz só o resumo (título, artista, instrumento, tom, data de atualização); o conteúdo completo vem ao abrir a cifra.
 * **Playlists:** criação de listas ordenadas com cifras do acervo. Só é possível incluir cifras do próprio usuário.
-* **Versões:** a mesma música pode ter várias versões, mostradas em abas no editor. Uma versão nova começa em branco. Só título e artista são comuns. Cada playlist guarda qual versão toca; no palco e no link dá para trocar sem alterar a playlist.
+* **Versões:** a mesma música pode ter várias versões, mostradas em abas no editor. Uma versão nova começa em branco. Título, artista e tom são comuns: mudar o tom em uma versão transpõe todas (o campo `tone` continua gravado em cada versão). Cada playlist guarda qual versão toca; no palco e no link dá para trocar sem alterar a playlist.
 * **Exclusão de cifra:** a cifra é removida também de todas as playlists em que aparecia.
 * **Exclusão de playlist:** as cifras continuam no acervo.
+* **Playlists no acervo:** aparecem fechadas e abrem uma por vez; o cabeçalho da aberta fica visível durante a rolagem.
 * **Compartilhamento:** o dono gera um link para uma playlist ou cifra. Quem tem o link vê e toca a versão atual, sem conta e só para leitura; quem tem conta pode salvar uma cópia independente. Se alguma música tem versões para instrumentos diferentes, quem abre escolhe o que vai tocar antes de ir para o palco; cada música abre na versão desse instrumento ou, se não houver, na que a playlist usa. Desativar o link, ou excluir o item, derruba o acesso; compartilhar de novo gera outro link.
 * **Evolução prevista (não implementada):** edição por membros da banda com login Google, como uma lista de membros na playlist, separada dos links de leitura.
 

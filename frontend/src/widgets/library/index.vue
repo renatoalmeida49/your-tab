@@ -375,14 +375,22 @@
                   @keydown.esc.stop="editingId = null"
                 />
               </form>
-              <div v-else class="library__info">
-                <strong>{{ playlist.name }}</strong>
-                <span>
-                  {{
-                    $t("components.library.songs", playlist.cipherIds.length)
-                  }}
+              <button
+                v-else
+                class="library__toggle"
+                :aria-expanded="playlist.id == expandedId"
+                @click="togglePlaylist($event, playlist.id)"
+              >
+                <ChevronRight :size="18" />
+                <span class="library__info">
+                  <strong>{{ playlist.name }}</strong>
+                  <span>
+                    {{
+                      $t("components.library.songs", playlist.cipherIds.length)
+                    }}
+                  </span>
                 </span>
-              </div>
+              </button>
 
               <div class="library__actions">
                 <TheButton
@@ -458,13 +466,16 @@
               </div>
             </header>
 
-            <p v-if="!playlist.cipherIds.length" class="library__hint">
+            <p
+              v-if="playlist.id == expandedId && !playlist.cipherIds.length"
+              class="library__hint"
+            >
               {{ $t("components.library.playlistEmpty") }}
             </p>
 
             <!-- ARRASTA PELA ALÇA; COM O FOCO NELA, ↑/↓ TAMBÉM MOVEM -->
             <VueDraggable
-              v-else
+              v-else-if="playlist.id == expandedId"
               tag="ol"
               class="library__list library__songs"
               handle=".library__drag"
@@ -579,6 +590,7 @@ import {
 } from "reka-ui";
 import {
   Check,
+  ChevronRight,
   Circle,
   CircleCheck,
   Download,
@@ -620,6 +632,7 @@ export default defineComponent({
 
   components: {
     Check,
+    ChevronRight,
     CircleCheck,
     CircleIcon: Circle,
     Download,
@@ -657,6 +670,8 @@ export default defineComponent({
       tab: "ciphers",
       query: "",
       newName: "",
+      // A PLAYLIST ABERTA (UMA POR VEZ). undefined: AINDA NÃO MEXEU
+      openId: undefined as string | null | undefined,
       editingId: null as string | null,
       editingName: "",
       // A VERSÃO MARCADA NO MENU "ADICIONAR À PLAYLIST" ABERTO
@@ -678,6 +693,13 @@ export default defineComponent({
       "transferring",
     ]),
     ...mapState(useShareStore, { findShare: "find" }),
+
+    // COMEÇAM FECHADAS, PARA TODAS CABEREM NA TELA. SE SÓ HÁ UMA, ELA JÁ ABRE
+    expandedId(): string | null {
+      if (this.openId !== undefined) return this.openId;
+
+      return this.playlists.length == 1 ? this.playlists[0].id : null;
+    },
 
     // SÓ AS QUE AINDA ESTÃO NO ACERVO (UMA MARCADA PODE TER SIDO EXCLUÍDA),
     // NA ORDEM DO ACERVO
@@ -828,8 +850,9 @@ export default defineComponent({
         this.versionOptions(cipher)
           .map(({ label }) => label)
           .join(", "),
-        // CADA VERSÃO TEM O SEU TOM: COM VÁRIAS, NÃO CABE NA LINHA
-        cipher.versions.length == 1 && cipher.versions[0].tone,
+        // O TOM É UM SÓ. VERSÕES SALVAS ANTES DISSO PODEM DIVERGIR: NÃO MOSTRA
+        cipher.versions.every(({ tone }) => tone == cipher.versions[0].tone) &&
+          cipher.versions[0].tone,
         this.$t("components.library.updated", { date }),
       ]
         .filter(Boolean)
@@ -906,8 +929,25 @@ export default defineComponent({
 
       if (!name) return;
 
-      await this.createPlaylist(name);
+      const id = await this.createPlaylist(name);
+
+      if (id) this.openId = id;
       this.newName = "";
+    },
+
+    // ABRIR UMA FECHA A OUTRA. SE A OUTRA ESTAVA ACIMA, O CONTEÚDO SOBE: ROLA
+    // JUNTO, PARA O NOME TOCADO CONTINUAR NO MESMO LUGAR DA TELA
+    async togglePlaylist(event: MouseEvent, id: string) {
+      const header = event.currentTarget as HTMLElement;
+      const scroller = header.closest(".modal__body");
+      const before = header.getBoundingClientRect().top;
+
+      this.openId = this.expandedId == id ? null : id;
+      await nextTick();
+
+      if (scroller) {
+        scroller.scrollTop += header.getBoundingClientRect().top - before;
+      }
     },
 
     startRename(playlist: Playlist) {
@@ -978,6 +1018,8 @@ export default defineComponent({
   }
 
   &__panel {
+    // A ROLAGEM É CORRIGIDA EM togglePlaylist: O NAVEGADOR CORRIGIRIA DE NOVO
+    overflow-anchor: none;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -1205,10 +1247,49 @@ export default defineComponent({
     background: var(--color-surface-muted);
   }
 
+  // GRUDA NO TOPO DO MODAL ENQUANTO A LISTA ROLA: DÁ PARA FECHAR OU TOCAR DE
+  // QUALQUER PONTO. AS MARGENS COBREM O padding DO CARTÃO
   &__playlist-header {
+    position: sticky;
+    top: calc(-1 * var(--space-5));
+    z-index: 1;
     display: flex;
     align-items: center;
     gap: var(--space-3);
+    margin: calc(-1 * var(--space-3));
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+  }
+
+  &__toggle {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    min-height: 36px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text);
+    font-size: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    > svg {
+      flex: none;
+      color: var(--color-text-muted);
+      transition: transform var(--duration-normal);
+    }
+
+    &[aria-expanded="true"] > svg {
+      transform: rotate(90deg);
+    }
+
+    @media (max-width: 480px) {
+      flex-basis: 100%;
+    }
   }
 
   &__rename {
