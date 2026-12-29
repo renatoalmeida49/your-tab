@@ -180,7 +180,7 @@ export const locale: MessageSchema = {
     },
     share: {
       title: { playlist: "Share playlist", cipher: "Share song" },
-      hint: "Anyone with the link can view and play, no account needed. The link always shows the current version saved in your library.",
+      hint: "Anyone with the link can view and play, no account needed. The link always shows what is saved in your library. If the songs have versions for different instruments, each person picks theirs when opening it.",
       creating: "Creating the link…",
       link: "Link to share",
       copy: "Copy link",
@@ -199,6 +199,8 @@ export const locale: MessageSchema = {
       copy: "Save to my library",
       copied: "Saved to your library",
       editor: "Go to the editor",
+      instrument: "What will you play?",
+      onlyVersion: "Only {name}",
     },
     songFile: {
       downloadFile: "Download song file (.json)",

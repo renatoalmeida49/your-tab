@@ -24,7 +24,7 @@ Acervo na nuvem:
 * "Salvar" (`Ctrl+S`) guarda a música no seu acervo; abra, busque, reordene (arrastando) e exclua suas cifras de qualquer lugar
 * Playlists: monte repertórios com as cifras do acervo, na ordem que quiser
 * Versões da mesma música (ex.: baixo e violão), em abas, cada uma com instrumento, tom e conteúdo próprios; cada playlist lembra qual tocar
-* Compartilhe uma playlist ou cifra por link: a banda abre e toca no palco sem precisar de conta, e quem quiser salva uma cópia no próprio acervo
+* Compartilhe uma playlist ou cifra por link: a banda abre, escolhe o instrumento e toca no palco sem precisar de conta, e quem quiser salva uma cópia no próprio acervo
 
 ## :clipboard: Sumário
 

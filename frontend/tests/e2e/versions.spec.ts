@@ -280,6 +280,54 @@ test("no palco sem playlist, trocar de versão troca a aba", async ({
 });
 
 test.describe("link compartilhado", () => {
+  test("um link só: cada um escolhe o instrumento antes de tocar", async ({
+    page,
+    api,
+  }) => {
+    const both = api.addCipher(song([BASS, GUITAR]));
+    const bassOnly = api.addCipher(song([BASS], "Só no baixo"));
+    // O DONO TOCA BAIXO: A PLAYLIST ESTÁ TODA NELE
+    const list = api.addPlaylist("Show", [both.id, bassOnly.id]);
+    const instrument = (name: string) =>
+      page.locator(".shared__instrument").filter({ hasText: name });
+    const details = page.locator(".shared__info span");
+    const stageSong = page.locator(".stage__song");
+
+    await page.goto(`/s/${api.addShare("playlist", list.id)}`);
+    await expect(page.locator(".shared__play")).toBeDisabled();
+    await expect(page.locator(".shared__song").first()).toBeDisabled();
+
+    await instrument("Violão").click();
+    await expect(details).toHaveText([
+      "Legião Urbana · Violão/Guitarra",
+      "Legião Urbana · Só tem Baixo",
+    ]);
+    await page.locator(".shared__play").click();
+    await expect(stageSong).toContainText("no violão");
+    await page.keyboard.press("Escape");
+
+    // RECARREGOU NO DIA DO SHOW: A ESCOLHA CONTINUA
+    await page.reload();
+    await expect(instrument("Violão")).toHaveAttribute("aria-pressed", "true");
+
+    await instrument("Baixo").click();
+    await page.locator(".shared__song").first().click();
+    await expect(stageSong).toContainText("no baixo");
+    expect(api.writes).toEqual([]);
+  });
+
+  test("músicas de um instrumento só: não pergunta nada", async ({
+    page,
+    api,
+  }) => {
+    const cipher = api.addCipher(song([BASS]));
+    const list = api.addPlaylist("Show", [cipher.id]);
+
+    await page.goto(`/s/${api.addShare("playlist", list.id)}`);
+    await expect(page.locator(".shared__play")).toBeEnabled();
+    await expect(page.locator(".shared__instrument")).toHaveCount(0);
+  });
+
   test("abre na versão da playlist e deixa trocar, com tom próprio", async ({
     page,
     api,
@@ -293,6 +341,10 @@ test.describe("link compartilhado", () => {
     );
     await expect(page.locator(".shared__tone")).toHaveText("D");
 
+    await page
+      .locator(".shared__instrument")
+      .filter({ hasText: "Violão" })
+      .click();
     await page.locator(".shared__play").click();
     const stage = page.locator(".stage");
     const tone = stage.locator(".stage__tone");
